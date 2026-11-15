@@ -1,0 +1,121 @@
+/* ============ 复古平面野兽风 · 暖色主题（色板见项目书 §8） ============ */
+
+:root {
+  /* 色板 */
+  --paper: #f6e8c9;       /* 奶油米 · 页面底 */
+  --paper-deep: #edd9ab;  /* 深纸色 · 次级底 */
+  --cream: #fff6e3;       /* 奶油 · 面板底 */
+  --card: #fffdf4;        /* 卡片底 */
+  --ink: #3b2b20;         /* 深咖啡 · 文字/描边 */
+  --brown: #8c5a3c;       /* 浅棕 · 辅助文字 */
+  --sand: #d9a05b;        /* 沙棕 */
+  --mustard: #e9b44c;     /* 芥末黄 */
+  --primary: #e2711d;     /* 赭橙 */
+  --brick: #b6462d;       /* 砖红 · 警示/强调 */
+
+  /* 野兽风基底 */
+  --border-w: 2px;
+  --radius: 4px;
+  --shadow: 4px 4px 0 var(--ink);
+  --shadow-sm: 3px 3px 0 var(--ink);
+
+  --font: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background-color: var(--paper);
+  /* 复古印刷网点纹理 */
+  background-image: radial-gradient(rgba(59, 43, 32, 0.07) 1px, transparent 1.5px);
+  background-size: 16px 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* ---- 基础件 ---- */
+
+.panel {
+  background: var(--cream);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--cream);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  padding: 7px 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 60ms ease, box-shadow 60ms ease;
+}
+
+.btn:hover {
+  background: var(--mustard);
+}
+
+.btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.btn--primary {
+  background: var(--primary);
+  color: var(--cream);
+}
+
+.btn--primary:hover {
+  background: var(--brick);
+}
+
+.input {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--card);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--brown);
+  opacity: 0.75;
+}
+
+.input:focus {
+  box-shadow: 3px 3px 0 var(--sand);
+}
