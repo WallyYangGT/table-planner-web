@@ -137,7 +137,10 @@ function onRemoved(): void {
     <p
       v-else
       class="guests__empty"
-      :class="{ 'guests__empty--droppable': poolHovered }"
+      :class="{
+        'guests__empty--droppable': poolHovered,
+        'guests__empty--minhalf': assignedCount === 0 || !assignedOpen,
+      }"
       role="status"
       data-drop="pool"
     >
@@ -173,6 +176,8 @@ function onRemoved(): void {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* 极矮窗口等极端情况的兜底：内容超出面板时裁剪而非溢出圆角边框 */
+  overflow: hidden;
   padding: 14px;
 }
 
@@ -346,9 +351,8 @@ function onRemoved(): void {
 }
 
 .guests__empty {
-  /* 空态保持约半高（不撑满整栏）：拖回一个人时拖入框面积不会骤然塌缩（用户反馈） */
+  /* 基础态可收缩（有已安排宾客且折叠区展开时让位，防止溢出面板） */
   flex: 0 1 auto;
-  min-height: max(50%, 180px);
   display: grid;
   place-items: center;
   margin-top: 4px;
@@ -360,6 +364,12 @@ function onRemoved(): void {
   color: var(--brown);
   border: 2px dashed var(--sand);
   border-radius: var(--radius);
+}
+
+/* 待定区无人且折叠区不占空间时保持约半高（用户反馈：拖回人时拖入框面积不骤变）；
+   有已安排宾客且折叠区展开时不强制半高，避免与折叠区叠加溢出面板 */
+.guests__empty--minhalf {
+  min-height: max(50%, 180px);
 }
 
 /* ---- 拖拽悬停反馈（未安排区可接收拖回） ---- */
