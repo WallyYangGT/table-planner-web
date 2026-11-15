@@ -11,7 +11,7 @@ const { totalHeadcount, assignedHeadcount, unassignedHeadcount, totalSeats } = s
       <span class="brand__badge" aria-hidden="true">席</span>
       <div class="brand__text">
         <h1 class="brand__title">瓦砾的座次排序表</h1>
-        <span class="brand__tag">WALLY'S&nbsp;TABLE&nbsp;PLANNER</span>
+        <span class="brand__tag" lang="en">WALLY'S&nbsp;TABLE&nbsp;PLANNER</span>
       </div>
     </div>
 

@@ -64,7 +64,7 @@ function resolveDefaultStorage(): Storage | null {
 }
 
 /**
- * 工厂化的坐次 store：浏览器里以模块级单例使用（见文件底部），
+ * 工厂化的座次 store：浏览器里以模块级单例使用（见文件底部），
  * 测试中可注入 mock storage / 关闭生命周期监听实现完全隔离。
  */
 export function createSeatingStore(options: StoreOptions = {}) {

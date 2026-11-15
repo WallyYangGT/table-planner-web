@@ -12,7 +12,7 @@ export function downloadArchive(): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `坐次存档_${timestamp()}.json`
+  a.download = `座次存档_${timestamp()}.json`
   document.body.appendChild(a)
   a.click()
   a.remove()

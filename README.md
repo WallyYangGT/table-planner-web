@@ -15,7 +15,7 @@ npm install        # 推荐 npm ci，按 package-lock 精确复装
 npm run dev        # 本地开发 http://localhost:5173
 npm run build      # 类型检查 + 构建
 npm run preview    # 预览构建产物
-npm test           # Vitest 核心规则测试（45 例）
+npm test           # Vitest 核心规则测试（50 例）
 ```
 
 ## 功能速览

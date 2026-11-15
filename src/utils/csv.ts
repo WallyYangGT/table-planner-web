@@ -96,7 +96,7 @@ export function downloadCsv(content: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `坐次排序表_${timestamp()}.csv`
+  a.download = `座次表_${timestamp()}.csv`
   document.body.appendChild(a)
   a.click()
   a.remove()
