@@ -258,12 +258,18 @@ describe('存档 v2 迁移（C4）', () => {
     expect(JSON.parse(s2.serialize()).schemaVersion).toBe(2)
   })
 
-  it('v2 存档 seatLimit 钳位 1–20；非法 seatLimit 整体拒绝', () => {
+  it('v2 存档 seatLimit 钳位 1–20；非法 seatLimit 整体拒绝；v2 通过 validateArchive 正例', () => {
     const base = {
       schemaVersion: 2,
       settings: { tableCount: 2, seatsPerTable: 8 },
       guests: [],
     }
+    // v2 正例必须走 validateArchive（防 SUPPORTED 版本表误删 2 时测试仍全绿）
+    const v2ok = {
+      ...base,
+      tables: [{ id: 't1', name: '主桌', seatLimit: 12 }],
+    }
+    expect(store.validateArchive(v2ok).ok).toBe(true)
     store.applyArchive({
       ...base,
       tables: [
@@ -274,6 +280,32 @@ describe('存档 v2 迁移（C4）', () => {
     expect(store.tableSeatLimit(store.tables.value[0].id)).toBe(20)
     expect(store.tables.value[1].seatLimit).toBeNull()
     expect(store.validateArchive({ ...base, tables: [{ id: 't1', name: 'x', seatLimit: 'abc' }] }).ok).toBe(false)
+  })
+
+  it('独立上限持久化 roundtrip + no-op 不入撤销栈 + 减桌再增桌保留语义', () => {
+    const storage = mockStorage()
+    const s1 = makeStore(storage)
+    s1.applySettings({ tableCount: 3, seatsPerTable: 10 })
+    const t1 = s1.tables.value[0].id
+    const t3 = s1.tables.value[2].id
+    s1.setTableSeatLimit(t1, 12)
+    // no-op：相同值不入撤销栈
+    const undoBefore = s1.canUndo.value
+    expect(s1.setTableSeatLimit(t1, 12)).toBe(false)
+    expect(s1.canUndo.value).toBe(undoBefore)
+    s1.saveNow()
+    // roundtrip：新实例恢复独立上限
+    const s2 = makeStore(storage)
+    expect(s2.tableSeatLimit(s2.tables.value[0].id)).toBe(12)
+    // 减桌：t3 被移除；增桌回来是新桌（null）；undo 恢复被移除桌的独立上限
+    s2.setTableSeatLimit(t3, 8)
+    s2.applySettings({ tableCount: 2 })
+    expect(s2.tables.value).toHaveLength(2)
+    s2.applySettings({ tableCount: 3 })
+    expect(s2.tables.value[2].seatLimit).toBeNull()
+    expect(s2.undo()).toBe(true) // 撤销增桌 → 回到 2 桌
+    expect(s2.undo()).toBe(true) // 撤销减桌 → 原 t3 回来
+    expect(s2.tables.value[2].seatLimit).toBe(8) // 独立上限随快照恢复
   })
 })
 

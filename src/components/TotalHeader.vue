@@ -38,7 +38,7 @@ const { totalHeadcount, assignedHeadcount, unassignedHeadcount, totalSeats } = s
 
     <!-- 项目书 §7.9：总座位不足时顶栏常驻提示（不阻断操作） -->
     <p v-if="totalSeats < totalHeadcount" class="header__warn" role="alert">
-      ⚠ 总座位 {{ totalSeats }} 少于总人数 {{ totalHeadcount }}，请增加桌数或每桌人数
+      ⚠ 总座位 {{ totalSeats }} 少于总人数 {{ totalHeadcount }}，请增加桌数或调整各桌上限
     </p>
   </header>
 </template>

@@ -13,8 +13,7 @@ import { showToast } from '../composables/useToast'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { tables, guests, totalHeadcount, applySettings, tableHeadcount, settings, customLimitCount } =
-  seatingStore
+const { tables, guests, totalHeadcount, applySettings, tableHeadcount, settings } = seatingStore
 
 const draft = reactive({ tableCount: 10, seatsPerTable: 10 })
 const tableCountInput = ref<HTMLInputElement | null>(null)
@@ -136,7 +135,23 @@ const overflowTables = computed(() => {
   return count
 })
 
-const previewSeats = computed(() => effTableCount.value * effSeats.value)
+/** 应用后保留的桌（减桌投影）：独立上限在预览中保持不变 */
+const keptTables = computed(() => tables.value.slice(0, Math.min(effTableCount.value, tables.value.length)))
+
+/** 预览总座位 = 保留桌 Σ(独立上限 ?? 草稿全局) + 新增桌 × 草稿全局（复审 P1-1：漏算独立上限） */
+const previewSeats = computed(() => {
+  const keptSeats = keptTables.value.reduce(
+    (sum, t) => sum + (t.seatLimit ?? effSeats.value),
+    0,
+  )
+  const added = Math.max(0, effTableCount.value - tables.value.length) * effSeats.value
+  return keptSeats + added
+})
+
+/** 预览中"独立上限"桌数按保留桌投影，减桌时不把将移除的桌计入 */
+const previewCustomCount = computed(
+  () => keptTables.value.filter((t) => t.seatLimit !== null).length,
+)
 const seatsShortage = computed(() => previewSeats.value < totalHeadcount.value)
 
 function apply(): void {
@@ -209,7 +224,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="setting-row">
-            <label class="setting-row__label" for="setting-seats">每桌人数</label>
+            <label class="setting-row__label" for="setting-seats">默认每桌人数</label>
             <div class="stepper">
               <button
                 class="stepper__btn"
@@ -245,7 +260,7 @@ onBeforeUnmount(() => {
             <li>总座位：<strong>{{ previewSeats }}</strong></li>
             <li>总人数：<strong>{{ totalHeadcount }}</strong></li>
             <li v-if="seatsShortage" class="modal__preview-warn">
-              ⚠ 总座位少于总人数，请增加桌数或每桌人数
+              ⚠ 总座位少于总人数，请增加桌数或调整各桌上限
             </li>
             <li v-if="shrinkInfo.count > 0" class="modal__preview-warn">
               应用后 {{ shrinkInfo.count }} 位宾客（{{ shrinkInfo.heads }} 人）将退回名单（不会丢失）
@@ -253,8 +268,8 @@ onBeforeUnmount(() => {
             <li v-if="overflowTables > 0" class="modal__preview-warn">
               {{ overflowTables }} 桌将超员（保留现状并标红，不会自动移出宾客）
             </li>
-            <li v-if="customLimitCount > 0">
-              {{ customLimitCount }} 桌使用独立上限，调整全局不影响它们
+            <li v-if="previewCustomCount > 0">
+              {{ previewCustomCount }} 桌使用独立上限，调整全局不影响它们
             </li>
           </ul>
         </div>

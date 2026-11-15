@@ -16,8 +16,8 @@ export const HISTORY_MAX = 50
 const STORAGE_KEY = 'seating-chart:v1'
 /** v2（v1.1）：TableInfo 增加可选 seatLimit（C4 每桌独立上限）；v1 存档无该字段，导入时规范化为 null */
 const SCHEMA_VERSION = 2
-/** 支持导入的历史版本：1（无 seatLimit）→ 2 */
-const SUPPORTED_SCHEMA_VERSIONS = [1, 2]
+/** 支持导入的历史版本：1（无 seatLimit）→ 2；由 SCHEMA_VERSION 派生，防漂移（复审 P3） */
+const SUPPORTED_SCHEMA_VERSIONS = Array.from({ length: SCHEMA_VERSION }, (_, i) => i + 1)
 
 export type ValidateResult = { ok: true; summary: string } | { ok: false; error: string }
 export type LoadResult = 'loaded' | 'empty' | 'invalid'

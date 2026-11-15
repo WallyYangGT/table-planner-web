@@ -20,7 +20,7 @@ npm ci            # 按锁文件精确复装（推荐）
 npm run dev       # 开发服务器 http://localhost:5173
 npm run build     # vue-tsc 类型检查 + vite 构建（提交前必须通过）
 npm run preview   # 预览构建产物
-npm test          # Vitest 核心规则 36 例（提交前必须全绿）
+npm test          # Vitest 核心规则 45 例（提交前必须全绿）
 ```
 
 ## 3. 目录结构（关键文件）
@@ -48,7 +48,7 @@ seating-chart/
 - **拖拽**：自研 useDrag（Pointer Events，触屏长按 250ms），落点统一走 `store.moveGuest`；勿引入 HTML5 DnD / vuedraggable（弃用原因见项目书 §2）。
 - **持久化**：主档 key `seating-chart:v1`，槽索引 `seating-chart:slots:v1`，槽内容 `seating-chart:slot:v1:<id>`；schemaVersion=**2**（v2=TableInfo.seatLimit，validateArchive 兼容导入 v1 并在保存时升级），字段变更需按同模式加版本分支。
 - **无障碍**：弹窗必须带焦点陷阱 + inert + aria-labelledby（utils/focusTrap）；图标按钮必须有 aria-label；删除类操作两步确认。
-- **CSV**：UTF-8 BOM + CRLF、RFC 4180 转义、`= + - @ \t` 开头防公式注入前缀 `'`；行数 = max(每桌上限，最大桌人数)，超员桌不截断。
+- **CSV**：UTF-8 BOM + CRLF、RFC 4180 转义、`= + - @ \t` 开头防公式注入前缀 `'`；行数 = max(各桌生效上限，最大桌人数, 1)，超员桌不截断。
 
 ## 5. Git 提交规范（Conventional Commits）
 

@@ -26,7 +26,7 @@ export interface CsvBuildResult {
   unassignedHeads: number
   /** 未安排宾客位数（不含倍数，用于提示口径） */
   unassignedGuests: number
-  /** 因超员桌比每桌上限多出的行数 */
+  /** 因超员桌比最大生效上限多出的行数 */
   extraRows: number
 }
 

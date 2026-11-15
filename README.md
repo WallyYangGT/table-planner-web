@@ -15,7 +15,7 @@ npm install        # 推荐 npm ci，按 package-lock 精确复装
 npm run dev        # 本地开发 http://localhost:5173
 npm run build      # 类型检查 + 构建
 npm run preview    # 预览构建产物
-npm test           # Vitest 核心规则测试（36 例）
+npm test           # Vitest 核心规则测试（45 例）
 ```
 
 ## 功能速览
@@ -40,4 +40,4 @@ npm test           # Vitest 核心规则测试（36 例）
 - [x] M4 CSV 座次表导出 + 剩余 Could：一键分桌 / 撤销重做 / 打印视图 / 多存档槽
 - [x] M5 收尾：Vitest 36 例 / 弹窗焦点陷阱+inert / 方向键导航 / 焦点回收 / 对比度与动效偏好打磨
 
-**当前版本 v1.0.0**；开发期遗留与备忘见项目书 §13。
+**当前版本 v1.1.0**；开发期遗留与备忘见项目书 §13。

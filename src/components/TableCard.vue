@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import type { TableInfo } from '../types'
-import { TABLE_NAME_MAX, seatingStore } from '../stores/seating'
+import {
+  SEATS_PER_TABLE_MAX,
+  SEATS_PER_TABLE_MIN,
+  TABLE_NAME_MAX,
+  seatingStore,
+} from '../stores/seating'
 import { drag } from '../composables/useDrag'
 import GuestCard from './GuestCard.vue'
 
@@ -15,17 +20,14 @@ const effectiveLimit = computed(() => seatingStore.tableSeatLimit(props.table.id
 const isCustom = computed(() => props.table.seatLimit !== null)
 const isFull = computed(() => headcount.value >= effectiveLimit.value)
 const isOver = computed(() => headcount.value > effectiveLimit.value)
-const countAria = computed(
-  () =>
-    `已安排 ${headcount.value} 人，上限 ${effectiveLimit.value} 人${isOver.value ? '，已超员' : ''}`,
-)
 const limitTitle = computed(() =>
   isCustom.value
     ? `本桌独立上限 ${effectiveLimit.value}（全局 ${seatsPerTable.value}），点击修改；清空后回车恢复跟随全局`
     : `跟随全局每桌 ${seatsPerTable.value} 人，点击可为本桌单独设置上限`,
 )
 const limitEditAria = computed(
-  () => `修改 ${props.table.name} 的座位上限，当前 ${effectiveLimit.value} 人`,
+  () =>
+    `${isCustom.value ? '独立上限' : '跟随全局'}：修改 ${props.table.name} 座位上限（1–20，留空恢复跟随全局），当前已安排 ${headcount.value} 人、上限 ${effectiveLimit.value} 人${isOver.value ? '，已超员' : ''}`,
 )
 
 /* ---- 本桌独立上限编辑（C4）：点击人数芯片进入编辑，Enter 提交、Esc 取消、空值恢复跟随全局 ---- */
@@ -35,7 +37,8 @@ const limitInputEl = ref<HTMLInputElement | null>(null)
 const countBtnEl = ref<HTMLButtonElement | null>(null)
 
 function startLimitEdit(): void {
-  limitDraft.value = String(props.table.seatLimit ?? seatsPerTable.value)
+  // 跟随全局的桌初始留空（placeholder 提示全局值）：点开即离开不会把 null 静默钉成独立上限
+  limitDraft.value = props.table.seatLimit === null ? '' : String(props.table.seatLimit)
   editingLimit.value = true
   nextTick(() => limitInputEl.value?.select())
 }
@@ -168,6 +171,7 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
       <button
         v-if="!editingLimit"
         ref="countBtnEl"
+        type="button"
         class="table__count"
         :class="{
           'table__count--full': isFull && !isOver,
@@ -175,7 +179,7 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
           'table__count--custom': isCustom && !isFull && !isOver,
         }"
         :title="limitTitle"
-        :aria-label="`${limitEditAria}，${countAria}`"
+        :aria-label="limitEditAria"
         @click="startLimitEdit"
       >
         {{ headcount }}/{{ effectiveLimit }}
@@ -186,10 +190,10 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
         v-model="limitDraft"
         class="input table__count-input"
         type="number"
-        min="1"
-        max="20"
+        :min="SEATS_PER_TABLE_MIN"
+        :max="SEATS_PER_TABLE_MAX"
         :placeholder="`全局 ${seatsPerTable}`"
-        aria-label="本桌座位上限（空值恢复跟随全局）"
+        :aria-label="`修改 ${table.name} 的座位上限，1–20，留空恢复跟随全局`"
         @keydown="onLimitKeydown"
         @blur="commitLimit(false)"
       />

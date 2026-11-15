@@ -115,6 +115,23 @@ describe('buildSeatingCsv（M10）', () => {
     expect(lines).toHaveLength(2)
   })
 
+  it('独立上限低于全局时行数按较低值缩短', () => {
+    const tables = [
+      { id: 't1', name: '1桌', seatLimit: 4 },
+      { id: 't2', name: '2桌', seatLimit: 5 },
+    ]
+    const r = buildSeatingCsv({
+      tables,
+      guests: [guest('甲', 1, 0, 't2')],
+      seatsPerTable: 10,
+    })
+    expect(r.rows).toBe(5)
+    const lines = r.content.slice(1).split('\r\n').filter((l) => l !== '')
+    expect(lines[0]).toBe('序号,1桌,2桌')
+    expect(lines[1]).toBe('1,,甲')
+    expect(lines).toHaveLength(6)
+  })
+
   it('独立上限桌（C4）：行数按最大生效上限延长，其余桌留空', () => {
     const tables = [
       { id: 't1', name: '主桌', seatLimit: 12 },

@@ -11,7 +11,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ removed: [guestId: string] }>()
 
-const { cycleMultiplier, removeGuest, renameGuest, moveGuest, canSeat, tableHeadcount, settings, tables } =
+const { cycleMultiplier, removeGuest, renameGuest, moveGuest, canSeat, tableHeadcount, tableSeatLimit, tables } =
   seatingStore
 
 const rootEl = ref<HTMLElement | null>(null)
@@ -317,7 +317,7 @@ const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.
         >
           <span>{{ t.name }}</span>
           <span class="guest__menu-count">
-            {{ tableHeadcount(t.id) }}/{{ settings.seatsPerTable }}
+            {{ tableHeadcount(t.id) }}/{{ tableSeatLimit(t.id) }}
             <span v-if="t.id === guest.tableId">（当前）</span>
           </span>
         </button>
