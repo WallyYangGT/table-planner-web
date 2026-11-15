@@ -124,7 +124,10 @@ function onRemoved(): void {
     <ul
       v-if="filteredUnassigned.length > 0"
       class="guests__list guests__list--shrinkable"
-      :class="{ 'guests__list--droppable': poolHovered }"
+      :class="{
+        'guests__list--droppable': poolHovered,
+        'guests__list--minhalf': assignedCount === 0 || !assignedOpen,
+      }"
       data-drop="pool"
     >
       <li v-for="guest in filteredUnassigned" :key="guest.id" class="guests__item">
@@ -295,6 +298,12 @@ function onRemoved(): void {
   min-height: 0;
 }
 
+/* 待定区半高（用户反馈）：没有宾客或折叠区收起时，拖入框保持约半高不塌缩——
+   桌上拖回一两个人时落点面积稳定；折叠区展开时让位（无此下限） */
+.guests__list--minhalf {
+  min-height: max(50%, 180px);
+}
+
 /* ---- PC（≥1200px）双列宾客列表：左栏 478px/538px（App.vue 同断点需同步改），
      列表改两列网格；窄卡按"姓名 ≤6 字"假设收紧——
      scrollbar-gutter 预留滚动条宽度后，1200 档姓名可用约 83px（≥13px×6+5px 余量），
@@ -337,7 +346,9 @@ function onRemoved(): void {
 }
 
 .guests__empty {
-  flex: 1;
+  /* 空态保持约半高（不撑满整栏）：拖回一个人时拖入框面积不会骤然塌缩（用户反馈） */
+  flex: 0 1 auto;
+  min-height: max(50%, 180px);
   display: grid;
   place-items: center;
   margin-top: 4px;
