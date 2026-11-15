@@ -3,7 +3,7 @@ import { nextTick, ref } from 'vue'
 import { seatingStore } from '../stores/seating'
 import GuestCard from './GuestCard.vue'
 
-const { addGuest, unassignedGuests } = seatingStore
+const { addGuest, unassignedGuests, guests } = seatingStore
 
 const draftName = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
@@ -19,7 +19,7 @@ function submitDraft(): void {
   <section class="panel guests">
     <header class="guests__head">
       <h2 class="guests__title">宾客名单</h2>
-      <span class="guests__count">{{ unassignedGuests.length }}</span>
+      <span class="guests__count" role="status">{{ unassignedGuests.length }}</span>
     </header>
 
     <form class="guests__form" @submit.prevent="submitDraft">
@@ -28,20 +28,22 @@ function submitDraft(): void {
         v-model="draftName"
         class="input guests__input"
         type="text"
+        maxlength="30"
         placeholder="输入姓名，回车添加"
         aria-label="宾客姓名"
       />
       <button class="btn btn--primary" type="submit">添加</button>
     </form>
+    <p class="guests__hint">点击 × 切换一家几口（×1 → ×2 → ×3）</p>
 
-    <ul class="guests__list">
+    <ul v-if="unassignedGuests.length > 0" class="guests__list">
       <li v-for="guest in unassignedGuests" :key="guest.id" class="guests__item">
         <GuestCard :guest="guest" />
       </li>
     </ul>
-
-    <p v-if="unassignedGuests.length === 0" class="guests__empty">
-      还没有宾客<br />在上方输入姓名开始吧
+    <p v-else class="guests__empty" role="status">
+      <template v-if="guests.length > 0">全部宾客都已安排<br />可从右侧桌卡拖回名单</template>
+      <template v-else>还没有宾客<br />在上方输入姓名开始吧</template>
     </p>
   </section>
 </template>
@@ -82,12 +84,20 @@ function submitDraft(): void {
 .guests__form {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
 .guests__input {
   flex: 1;
   min-width: 0;
+}
+
+.guests__hint {
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--brown);
 }
 
 .guests__list {
@@ -101,6 +111,9 @@ function submitDraft(): void {
 }
 
 .guests__empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
   margin-top: 4px;
   padding: 18px 10px;
   text-align: center;

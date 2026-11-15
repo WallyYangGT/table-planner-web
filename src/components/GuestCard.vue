@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import type { Guest } from '../types'
+import { computed, nextTick, ref } from 'vue'
+import type { Guest, Multiplier } from '../types'
 import { seatingStore } from '../stores/seating'
 
 const props = defineProps<{ guest: Guest }>()
@@ -10,6 +10,14 @@ const { cycleMultiplier, removeGuest, renameGuest } = seatingStore
 const editing = ref(false)
 const draft = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
+const renameBtnEl = ref<HTMLButtonElement | null>(null)
+
+/** 删除二段确认：首次点击进入确认态，3 秒无操作自动复位 */
+const confirmingDelete = ref(false)
+let confirmTimer: ReturnType<typeof setTimeout> | undefined
+
+/** 下一个倍数档位，用于按钮提示 */
+const nextMultiplier = computed(() => ((props.guest.multiplier % 3) + 1) as Multiplier)
 
 function startEdit(): void {
   draft.value = props.guest.name
@@ -17,14 +25,48 @@ function startEdit(): void {
   nextTick(() => inputEl.value?.select())
 }
 
+function endEdit(): void {
+  editing.value = false
+  nextTick(() => renameBtnEl.value?.focus())
+}
+
 function commitEdit(): void {
   if (!editing.value) return
-  renameGuest(props.guest.id, draft.value)
-  editing.value = false
+  const trimmed = draft.value.trim()
+  // 空名视为取消，保留原名
+  if (trimmed) renameGuest(props.guest.id, trimmed)
+  endEdit()
 }
 
 function cancelEdit(): void {
-  editing.value = false
+  endEdit()
+}
+
+/** 兼容中文输入法：选词过程中的回车/Esc 不触发提交或取消 */
+function onEditKeydown(e: KeyboardEvent): void {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    commitEdit()
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    cancelEdit()
+  }
+}
+
+function onDeleteClick(): void {
+  if (!confirmingDelete.value) {
+    confirmingDelete.value = true
+    confirmTimer = setTimeout(() => (confirmingDelete.value = false), 3000)
+    return
+  }
+  clearTimeout(confirmTimer)
+  removeGuest(props.guest.id)
+}
+
+function onDeleteBlur(): void {
+  confirmingDelete.value = false
+  clearTimeout(confirmTimer)
 }
 </script>
 
@@ -33,7 +75,8 @@ function cancelEdit(): void {
     <button
       class="guest__x"
       :class="`guest__x--m${guest.multiplier}`"
-      :title="`一家 ${guest.multiplier} 口，点击切换`"
+      :title="`一家 ${guest.multiplier} 口，点击切换为 ×${nextMultiplier}`"
+      :aria-label="`${guest.name}：一家 ${guest.multiplier} 口，点击切换为 ×${nextMultiplier}`"
       @click="cycleMultiplier(guest.id)"
     >
       ×{{ guest.multiplier }}
@@ -45,16 +88,32 @@ function cancelEdit(): void {
       v-model="draft"
       class="input guest__edit"
       type="text"
+      maxlength="30"
       aria-label="修改姓名"
-      @keydown.enter.prevent="commitEdit"
-      @keydown.esc="cancelEdit"
+      @keydown="onEditKeydown"
       @blur="commitEdit"
     />
     <span v-else class="guest__name">{{ guest.name }}</span>
 
-    <button v-if="!editing" class="guest__icon" title="改名" @click="startEdit">✎</button>
-    <button class="guest__icon guest__icon--del" title="删除" @click="removeGuest(guest.id)">
-      ✕
+    <button
+      v-if="!editing"
+      ref="renameBtnEl"
+      class="guest__icon"
+      title="改名"
+      :aria-label="`重命名 ${guest.name}`"
+      @click="startEdit"
+    >
+      ✎
+    </button>
+    <button
+      class="guest__icon"
+      :class="{ 'guest__icon--confirm': confirmingDelete }"
+      :title="confirmingDelete ? '再点一次确认删除' : '删除'"
+      :aria-label="confirmingDelete ? `确认删除 ${guest.name}` : `删除 ${guest.name}`"
+      @click="onDeleteClick"
+      @blur="onDeleteBlur"
+    >
+      {{ confirmingDelete ? '？' : '✕' }}
     </button>
   </article>
 </template>
@@ -93,7 +152,7 @@ function cancelEdit(): void {
 }
 
 .guest__x--m3 {
-  background: var(--primary);
+  background: var(--primary-deep);
   color: var(--cream);
 }
 
@@ -135,8 +194,10 @@ function cancelEdit(): void {
   border-color: var(--ink);
 }
 
-.guest__icon--del:hover {
+.guest__icon--confirm {
   background: var(--brick);
+  border-color: var(--ink);
   color: var(--cream);
+  font-weight: 900;
 }
 </style>
