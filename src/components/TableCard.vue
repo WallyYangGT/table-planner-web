@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { TableInfo } from '../types'
-import { seatingStore } from '../stores/seating'
+import { TABLE_NAME_MAX, seatingStore } from '../stores/seating'
 import { drag } from '../composables/useDrag'
 import GuestCard from './GuestCard.vue'
 
@@ -23,6 +23,39 @@ const isHoverTarget = computed(
 )
 const isForbidden = computed(() => isHoverTarget.value && drag.forbidden)
 const isShaking = computed(() => drag.shakeTableId === props.table.id)
+
+/* ---- 桌名编辑（S3） ---- */
+const editingName = ref(false)
+const nameDraft = ref('')
+const nameInputEl = ref<HTMLInputElement | null>(null)
+
+function startNameEdit(): void {
+  nameDraft.value = props.table.name
+  editingName.value = true
+  nextTick(() => nameInputEl.value?.select())
+}
+
+/** 空名拒绝，保留原名；Esc 取消 */
+function commitName(): void {
+  if (!editingName.value) return
+  seatingStore.renameTable(props.table.id, nameDraft.value)
+  editingName.value = false
+}
+
+function onNameKeydown(e: KeyboardEvent): void {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    commitName()
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    editingName.value = false
+  }
+}
+
+/* ---- 座位格子化（S4）：空位最多画 4 格，其余折叠成文字 ---- */
+const emptyCount = computed(() => Math.max(0, seatsPerTable.value - headcount.value))
+const emptySlots = computed(() => Math.min(emptyCount.value, 4))
 </script>
 
 <template>
@@ -38,7 +71,22 @@ const isShaking = computed(() => drag.shakeTableId === props.table.id)
     :data-table-id="table.id"
   >
     <header class="table__head">
-      <h3 class="table__name">{{ table.name }}</h3>
+      <h3 v-if="!editingName" class="table__name">
+        <button class="table__name-btn" title="点击修改桌名" @click="startNameEdit">
+          {{ table.name }}
+        </button>
+      </h3>
+      <input
+        v-else
+        ref="nameInputEl"
+        v-model="nameDraft"
+        class="input table__name-input"
+        type="text"
+        :maxlength="TABLE_NAME_MAX"
+        aria-label="修改桌名"
+        @keydown="onNameKeydown"
+        @blur="commitName"
+      />
       <span
         class="table__count"
         :class="{ 'table__count--full': isFull && !isOver, 'table__count--over': isOver }"
@@ -51,6 +99,12 @@ const isShaking = computed(() => drag.shakeTableId === props.table.id)
     <ul class="table__seats">
       <li v-for="guest in seated" :key="guest.id" class="table__seat" :data-guest-id="guest.id">
         <GuestCard :guest="guest" variant="compact" />
+      </li>
+      <li v-for="n in emptySlots" :key="`slot-${n}`" class="table__slot" aria-hidden="true">
+        空位
+      </li>
+      <li v-if="emptyCount > emptySlots" class="table__slot-more">
+        …还有 {{ emptyCount - emptySlots }} 个空位
       </li>
     </ul>
 
@@ -141,12 +195,37 @@ const isShaking = computed(() => drag.shakeTableId === props.table.id)
 }
 
 .table__name {
+  flex: 1;
+  min-width: 0;
   font-size: 15px;
   font-weight: 900;
   letter-spacing: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.table__name-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table__name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .table__count {
@@ -179,6 +258,25 @@ const isShaking = computed(() => drag.shakeTableId === props.table.id)
 
 .table__seat {
   min-width: 0;
+}
+
+/* ---- 空位格 ---- */
+.table__slot {
+  padding: 7px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--sand);
+  border: 2px dashed var(--sand);
+  border-radius: var(--radius);
+}
+
+.table__slot-more {
+  padding: 2px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--brown);
 }
 
 .table__empty {
