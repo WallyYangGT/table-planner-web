@@ -9,7 +9,7 @@
 | 项目 | 宴会坐次排布纯前端工具：宾客 ×1–×3 标记、拖拽分桌、容量拦截、CSV 座次表导出、打印视图、多存档槽 |
 | 技术栈 | Vite 7 · Vue 3.5（`<script setup>`）· TypeScript 5.8 · 手写 CSS（复古平面野兽风暖色）· Vitest 5 |
 | Node 要求 | `^20.19.0 \|\| >=22.12.0`（Vite 7 引擎要求） |
-| 当前版本 | v1.0.0（tag：`v0.1.0-m1` / `v0.2.0` / `v1.0.0`） |
+| 当前版本 | 最新 tag v1.0.0（tag：`v0.1.0-m1` / `v0.2.0` / `v1.0.0`）；tag 之后允许有未打 tag 的增量提交，HEAD 可领先最新 tag，发布时再统一打 tag |
 | 仓库 | 本地 git 仓库，主干 `main`；远程地址**待用户提供**后 `git remote add origin <url> && git push -u origin main --tags` |
 | 关键约束 | 纯前端无后端、无网络请求；数据只存浏览器 localStorage；宾客名单属隐私，不得外传 |
 
@@ -55,7 +55,7 @@ seating-chart/
 - 主干 `main` 直接提交（个人项目不开分支流）；**一个功能点一个提交**，里程碑/发布打 tag。
 - 类型：`feat / fix / docs / style / refactor / test / chore`，scope 可选（如 `feat(guest): …`）；消息用中文描述要点。
 - 示例：`feat(m4): CSV座次表导出(M10)、一键分桌(C1)…`、`fix(review): 复审修复——…`、`chore(release): 版本 1.0.0`。
-- 每次功能性更新完成后**必须过 code-reviewer 审查**：修完 P0/P1 后把修复结果发回原审查会话，拿到"可合并"结论才算闭环（历史偏差记录见项目书 §13.4）。
+- 每次功能性更新完成后**必须过 code-reviewer 审查**：修完 P0/P1 后把修复结果发回原审查会话，拿到"可合并"结论才算闭环（复审记录见项目书 §13.3，提交粒度偏差记录见 §13.4）。
 - 历史标签现状：tag 按里程碑打（v0.1.0-m1 → v0.2.0 → v1.0.0）；tag 后的小改动直接跟随下一个 tag，不必逐个补 tag。
 
 ## 6. 部署
@@ -64,12 +64,15 @@ seating-chart/
 | --- | --- |
 | **部署目录** | `D:/static-site/table-planner` |
 | 产物 | `dist/`（`index.html` + `favicon.svg` + `assets/`），`base:'./'` 相对路径，任意静态服务器/子路径可用 |
-| 更新流程 | `npm run build` → 用 `dist/.` **整体覆盖**部署目录 → `diff -r dist <部署目录>` 校验一致 |
+| 更新流程 | **先清空部署目录再复制**（合并复制会残留上一次的旧 hash 资源，导致后续 `diff` 校验必然非零），最后 `diff -r` 校验应零差异 |
 | 注意 | 部署目录不做版本管理，覆盖即发布；localStorage 数据按"协议+站点+端口"隔离，换域名数据不跟随 |
 
 ```bash
-# 一条龙（在仓库根执行）
-npm run build && cp -r dist/. "D:/static-site/table-planner/" && diff -r dist "D:/static-site/table-planner"
+# 一条龙（在仓库根执行；rm 前先确认目标路径无误）
+npm run build
+rm -rf "D:/static-site/table-planner" && mkdir -p "D:/static-site/table-planner"
+cp -r dist/. "D:/static-site/table-planner/"
+diff -r dist "D:/static-site/table-planner"   # 无输出=发布成功；有 Only in 差异=残留未清
 ```
 
 ## 7. 已知坑（详见项目书 §13）
@@ -78,4 +81,4 @@ npm run build && cp -r dist/. "D:/static-site/table-planner/" && diff -r dist "D
 - **localStorage**：读写全部 try/catch（隐私模式/禁存储 getter 会抛 SecurityError，已兜底内存模式）；自动保存防抖 250ms + pagehide/visibilitychange 立即落盘（后台节流丢档教训）。
 - **自动化测试环境**：ZCode 内嵌浏览器无 OS 焦点时真实键鼠事件不投递——用 `requestSubmit` / `evaluate(el=>el.click())` / 合成 PointerEvent 替代；打印与存储注入场景用 CDP。属环境限制，不是应用 bug。
 - **Vue scoped**：父组件样式够不到子组件内部（打印隐藏 `.guest__icon` 踩过）——跨组件覆盖放 theme.css 全局（必要时 `!important` 压子组件 nowrap）或用 `:deep()`。
-- **pc 布局**：≥1200px 左栏 460px 双列宾客列表、≥1500px 520px；改动 workspace 列宽时同步检查桌区 auto-fill 列数。
+- **pc 布局**：≥1200px 左栏 460px 双列宾客列表、≥1500px 520px；**1200px 断点在 App.vue（workspace 列宽）与 GuestPanel.vue（列表两列）各出现一次，两处必须同步修改**，否则会出现"窄栏两列/宽栏单列"；改动时同步检查桌区 auto-fill 列数。
