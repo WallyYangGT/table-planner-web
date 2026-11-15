@@ -1,4 +1,4 @@
-# AGENTS.md — 坐次排序表（seating-chart）
+# AGENTS.md — 瓦砾的座次排序表（table-planner / Wally's table planner）
 
 > 供 AI 代理 / 新协作者快速上手的项目速览。完整需求与决策记录见 [项目书.md](./项目书.md)（§13 开发期备忘录尤其重要），用户向说明见 [README.md](./README.md)。
 
