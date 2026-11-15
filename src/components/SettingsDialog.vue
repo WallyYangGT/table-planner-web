@@ -7,6 +7,7 @@ import {
   TABLE_COUNT_MIN,
   seatingStore,
 } from '../stores/seating'
+import { setBackgroundInert, trapTabKey } from '../utils/focusTrap'
 import { showToast } from '../composables/useToast'
 
 const props = defineProps<{ open: boolean }>()
@@ -16,6 +17,7 @@ const { tables, guests, totalHeadcount, applySettings, tableHeadcount, settings 
 
 const draft = reactive({ tableCount: 10, seatsPerTable: 10 })
 const tableCountInput = ref<HTMLInputElement | null>(null)
+const dialogEl = ref<HTMLElement | null>(null)
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
@@ -31,9 +33,22 @@ function rangeOf(field: 'tableCount' | 'seatsPerTable'): [number, number] {
     : [SEATS_PER_TABLE_MIN, SEATS_PER_TABLE_MAX]
 }
 
+/** 弹窗打开时挡住主界面（P2-7 inert），卸载/关闭时释放 */
+let inertHeld = false
+function syncInert(active: boolean): void {
+  if (active && !inertHeld) {
+    setBackgroundInert(true)
+    inertHeld = true
+  } else if (!active && inertHeld) {
+    setBackgroundInert(false)
+    inertHeld = false
+  }
+}
+
 watch(
   () => props.open,
   (open) => {
+    syncInert(open)
     if (open) {
       draft.tableCount = tables.value.length
       draft.seatsPerTable = settings.value.seatsPerTable
@@ -51,6 +66,11 @@ function onKeydown(e: KeyboardEvent): void {
     e.preventDefault()
     emit('close')
   }
+}
+
+/** Tab 焦点陷阱（P2-7）：焦点锁在弹窗内 */
+function onDialogKeydown(e: KeyboardEvent): void {
+  trapTabKey(e, dialogEl.value)
 }
 
 function step(field: 'tableCount' | 'seatsPerTable', delta: number): void {
@@ -130,15 +150,25 @@ function onCancel(): void {
   emit('close')
 }
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  syncInert(false)
+})
 </script>
 
 <template>
   <Teleport to="body">
     <div v-if="open" class="modal-mask" @pointerdown.self="onCancel">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="排桌设置">
+      <div
+        ref="dialogEl"
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-dialog-title"
+        @keydown="onDialogKeydown"
+      >
         <header class="modal__head">
-          <h2 class="modal__title">排桌设置</h2>
+          <h2 id="settings-dialog-title" class="modal__title">排桌设置</h2>
           <button class="modal__close" aria-label="关闭设置" @click="onCancel">✕</button>
         </header>
 

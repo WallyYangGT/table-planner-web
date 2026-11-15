@@ -63,10 +63,26 @@ function onNameKeydown(e: KeyboardEvent): void {
 /* ---- 座位格子化（S4）：空位最多画 4 格，其余折叠成文字 ---- */
 const emptyCount = computed(() => Math.max(0, seatsPerTable.value - headcount.value))
 const emptySlots = computed(() => Math.min(emptyCount.value, 4))
+
+/* ---- 桌内删除的焦点回收（M5）：焦点落到被删位置的后一位宾客；桌空了回桌名按钮 ---- */
+const tableEl = ref<HTMLElement | null>(null)
+
+async function onSeatRemoved(oldOrder: number): Promise<void> {
+  await nextTick()
+  const root = tableEl.value
+  if (!root) return
+  const seatEls = [...root.querySelectorAll<HTMLElement>('.table__seat .guest')]
+  if (seatEls.length > 0) {
+    seatEls[Math.min(oldOrder, seatEls.length - 1)]?.focus()
+    return
+  }
+  nameBtnEl.value?.focus()
+}
 </script>
 
 <template>
   <article
+    ref="tableEl"
     class="table"
     :class="{
       'table--full': isFull && !isOver,
@@ -105,7 +121,7 @@ const emptySlots = computed(() => Math.min(emptyCount.value, 4))
 
     <ul class="table__seats">
       <li v-for="guest in seated" :key="guest.id" class="table__seat" :data-guest-id="guest.id">
-        <GuestCard :guest="guest" variant="compact" />
+        <GuestCard :guest="guest" variant="compact" @removed="onSeatRemoved(guest.order)" />
       </li>
       <li v-for="n in emptySlots" :key="`slot-${n}`" class="table__slot" aria-hidden="true">
         空位

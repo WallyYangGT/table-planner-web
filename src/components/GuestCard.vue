@@ -194,6 +194,21 @@ function onMenuKeydown(e: KeyboardEvent): void {
     e.stopPropagation()
     closeMenu()
     moveBtnEl.value?.focus()
+    return
+  }
+  // 方向键在可用菜单项间循环移动（M5 键盘导航）
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const items = [
+      ...(menuEl.value?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []),
+    ]
+    if (items.length === 0) return
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement)
+    const next =
+      e.key === 'ArrowDown'
+        ? items[(idx + 1) % items.length]
+        : items[(idx - 1 + items.length) % items.length]
+    next?.focus()
   }
 }
 
@@ -439,9 +454,10 @@ const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.
   font-size: 12px;
 }
 
+/* 24px 最小点击目标（M5 可达性） */
 .guest--compact .guest__icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   font-size: 11px;
 }
 
