@@ -7,6 +7,7 @@ import {
   TABLE_COUNT_MIN,
   seatingStore,
 } from '../stores/seating'
+import { projectSeatCount } from '../utils/seats'
 import { setBackgroundInert, trapTabKey } from '../utils/focusTrap'
 import { showToast } from '../composables/useToast'
 
@@ -139,14 +140,9 @@ const overflowTables = computed(() => {
 const keptTables = computed(() => tables.value.slice(0, Math.min(effTableCount.value, tables.value.length)))
 
 /** 预览总座位 = 保留桌 Σ(独立上限 ?? 草稿全局) + 新增桌 × 草稿全局（复审 P1-1：漏算独立上限） */
-const previewSeats = computed(() => {
-  const keptSeats = keptTables.value.reduce(
-    (sum, t) => sum + (t.seatLimit ?? effSeats.value),
-    0,
-  )
-  const added = Math.max(0, effTableCount.value - tables.value.length) * effSeats.value
-  return keptSeats + added
-})
+const previewSeats = computed(() =>
+  projectSeatCount(tables.value, effTableCount.value, effSeats.value),
+)
 
 /** 预览中"独立上限"桌数按保留桌投影，减桌时不把将移除的桌计入 */
 const previewCustomCount = computed(

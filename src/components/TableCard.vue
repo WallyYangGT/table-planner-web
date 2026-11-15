@@ -27,7 +27,7 @@ const limitTitle = computed(() =>
 )
 const limitEditAria = computed(
   () =>
-    `${isCustom.value ? '独立上限' : '跟随全局'}：修改 ${props.table.name} 座位上限（1–20，留空恢复跟随全局），当前已安排 ${headcount.value} 人、上限 ${effectiveLimit.value} 人${isOver.value ? '，已超员' : ''}`,
+    `${isCustom.value ? '独立上限' : '跟随全局'}：修改 ${props.table.name} 座位上限（${SEATS_PER_TABLE_MIN}–${SEATS_PER_TABLE_MAX}，${isCustom.value ? '留空恢复跟随全局' : '留空保持跟随全局'}），当前已安排 ${headcount.value} 人、上限 ${effectiveLimit.value} 人${isOver.value ? '，已超员' : ''}`,
 )
 
 /* ---- 本桌独立上限编辑（C4）：点击人数芯片进入编辑，Enter 提交、Esc 取消、空值恢复跟随全局 ---- */
@@ -193,7 +193,7 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
         :min="SEATS_PER_TABLE_MIN"
         :max="SEATS_PER_TABLE_MAX"
         :placeholder="`全局 ${seatsPerTable}`"
-        :aria-label="`修改 ${table.name} 的座位上限，1–20，留空恢复跟随全局`"
+        :aria-label="`修改 ${table.name} 的座位上限，${SEATS_PER_TABLE_MIN}–${SEATS_PER_TABLE_MAX}，${isCustom ? '留空恢复跟随全局' : '留空保持跟随全局'}`"
         @keydown="onLimitKeydown"
         @blur="commitLimit(false)"
       />

@@ -204,17 +204,24 @@ describe('单桌独立上限（C4，v1.1）', () => {
     expect(store.customLimitCount.value).toBe(2)
   })
 
-  it('setTableSeatLimit 钳位 1–20、恢复全局、可撤销', () => {
+  it('setTableSeatLimit 钳位 1–20、恢复全局、可撤销；no-op 不入栈（undo 证明）', () => {
+    store.applySettings({ tableCount: 1, seatsPerTable: 10 })
     const t1 = store.tables.value[0].id
     expect(store.setTableSeatLimit(t1, 99)).toBe(true)
     expect(store.tableSeatLimit(t1)).toBe(20)
     expect(store.setTableSeatLimit(t1, 0)).toBe(true)
     expect(store.tableSeatLimit(t1)).toBe(1)
+    expect(store.setTableSeatLimit(t1, 12)).toBe(true)
+    // no-op：相同值不入撤销栈——undo 撤的是"设 12"，回退到上一步的 1（而非全局 10）；redo 恢复 12
+    expect(store.setTableSeatLimit(t1, 12)).toBe(false)
+    expect(store.undo()).toBe(true)
+    expect(store.tableSeatLimit(t1)).toBe(1)
+    expect(store.redo()).toBe(true)
+    expect(store.tableSeatLimit(t1)).toBe(12)
     expect(store.setTableSeatLimit(t1, null)).toBe(true)
     expect(store.tableSeatLimit(t1)).toBe(store.settings.value.seatsPerTable)
-    expect(store.canUndo.value).toBe(true)
     store.undo()
-    expect(store.tableSeatLimit(t1)).toBe(1) // 撤销"恢复全局"
+    expect(store.tableSeatLimit(t1)).toBe(12) // 撤销"恢复全局"
   })
 
   it('调整全局不影响独立上限的桌；applySettings 后独立上限保留', () => {
@@ -303,6 +310,7 @@ describe('存档 v2 迁移（C4）', () => {
     expect(s2.tables.value).toHaveLength(2)
     s2.applySettings({ tableCount: 3 })
     expect(s2.tables.value[2].seatLimit).toBeNull()
+    expect(s2.tableSeatLimit(s2.tables.value[0].id)).toBe(12) // 保留桌的独立上限保留
     expect(s2.undo()).toBe(true) // 撤销增桌 → 回到 2 桌
     expect(s2.undo()).toBe(true) // 撤销减桌 → 原 t3 回来
     expect(s2.tables.value[2].seatLimit).toBe(8) // 独立上限随快照恢复
