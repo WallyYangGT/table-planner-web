@@ -337,6 +337,16 @@ watch(
   { deep: true },
 )
 
+/** 页面隐藏/关闭时立即落盘，防后台定时器节流导致刷新丢档 */
+function flushSave(): void {
+  clearTimeout(saveTimer)
+  saveNow()
+}
+window.addEventListener('pagehide', flushSave)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSave()
+})
+
 loadFromStorage()
 
 export const seatingStore = {
