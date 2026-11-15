@@ -16,6 +16,15 @@ function submitDraft(): void {
   nextTick(() => inputEl.value?.focus())
 }
 
+/* ---- 搜索过滤（S2） ---- */
+const search = ref('')
+const query = computed(() => search.value.trim().toLowerCase())
+function matches(name: string): boolean {
+  return query.value === '' || name.toLowerCase().includes(query.value)
+}
+const filteredUnassigned = computed(() => unassignedGuests.value.filter((g) => matches(g.name)))
+const filteredAssigned = computed(() => assignedGuests.value.filter((g) => matches(g.name)))
+
 /* ---- 已安排折叠区 ---- */
 const assignedOpen = ref(false)
 const assignedCount = computed(() => assignedGuests.value.length)
@@ -53,13 +62,32 @@ function onRemoved(): void {
     </form>
     <p class="guests__hint">点击 × 切换一家几口；拖动宾客到右侧桌位，或用宾客卡的 ⇄ 移桌</p>
 
+    <div class="guests__toolbar">
+      <input
+        v-model="search"
+        class="input guests__search"
+        type="search"
+        placeholder="搜索宾客…"
+        aria-label="搜索宾客"
+      />
+      <button
+        v-if="search"
+        class="guests__clear"
+        aria-label="清空搜索"
+        title="清空搜索"
+        @click="search = ''"
+      >
+        ✕
+      </button>
+    </div>
+
     <ul
-      v-if="unassignedGuests.length > 0"
+      v-if="filteredUnassigned.length > 0"
       class="guests__list"
       :class="{ 'guests__list--droppable': poolHovered }"
       data-drop="pool"
     >
-      <li v-for="guest in unassignedGuests" :key="guest.id" class="guests__item">
+      <li v-for="guest in filteredUnassigned" :key="guest.id" class="guests__item">
         <GuestCard :guest="guest" @removed="onRemoved" />
       </li>
     </ul>
@@ -70,7 +98,8 @@ function onRemoved(): void {
       role="status"
       data-drop="pool"
     >
-      <template v-if="guests.length > 0">全部宾客都已安排<br />可从右侧桌卡拖回名单</template>
+      <template v-if="query !== ''">没有匹配「{{ search.trim() }}」的未安排宾客</template>
+      <template v-else-if="guests.length > 0">全部宾客都已安排<br />可从右侧桌卡拖回名单</template>
       <template v-else>还没有宾客<br />在上方输入姓名开始吧</template>
     </p>
 
@@ -80,11 +109,15 @@ function onRemoved(): void {
         :aria-expanded="assignedOpen"
         @click="assignedOpen = !assignedOpen"
       >
-        <span>已安排 {{ assignedCount }} 位（{{ assignedHeadcount }} 人）</span>
+        <span>
+          已安排 {{ assignedCount }} 位（{{ assignedHeadcount }} 人）<template v-if="query !== ''">
+            · 匹配 {{ filteredAssigned.length }} 位</template
+          >
+        </span>
         <span class="guests__assigned-arrow" :class="{ open: assignedOpen }">▸</span>
       </button>
-      <ul v-show="assignedOpen" class="guests__assigned-list">
-        <li v-for="guest in assignedGuests" :key="guest.id" class="guests__assigned-item">
+      <ul v-show="assignedOpen && filteredAssigned.length > 0" class="guests__assigned-list">
+        <li v-for="guest in filteredAssigned" :key="guest.id" class="guests__assigned-item">
           <GuestCard :guest="guest" @removed="onRemoved" />
           <span class="guests__assigned-table">坐席：{{ tableName(guest.tableId) }}</span>
         </li>
@@ -138,11 +171,41 @@ function onRemoved(): void {
 }
 
 .guests__hint {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.5px;
   color: var(--brown);
+}
+
+.guests__toolbar {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.guests__search {
+  width: 100%;
+  padding-right: 30px;
+}
+
+.guests__clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--paper-deep);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.guests__clear:hover {
+  background: var(--brick);
+  color: var(--cream);
 }
 
 .guests__list {
