@@ -189,3 +189,242 @@ body.is-dragging {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- 顶栏动作区与警示条（M3） ---- */
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-actions__archive {
+  position: relative;
+}
+
+.header__warn {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--cream);
+  background: var(--brick);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.archive-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 500;
+  min-width: 200px;
+  padding: 6px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.archive-menu__item {
+  display: block;
+  width: 100%;
+  margin: 2px 0;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.archive-menu__item:hover {
+  background: var(--mustard);
+}
+
+.archive-menu__file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- 弹窗（设置/存档确认） ---- */
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(59, 43, 32, 0.45);
+}
+
+.modal {
+  width: min(480px, 100%);
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--mustard);
+  border-bottom: 3px solid var(--ink);
+}
+
+.modal__title {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.modal__close {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.modal__close:hover {
+  background: var(--brick);
+  color: var(--cream);
+}
+
+.modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.modal__text {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.modal__warn-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brick);
+}
+
+.modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 2px solid var(--sand);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-row__label {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.stepper__btn {
+  width: 34px;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--cream);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.stepper__btn:hover:not(:disabled) {
+  background: var(--mustard);
+}
+
+.stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.stepper__input {
+  width: 72px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.modal__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.modal__preview strong {
+  font-size: 15px;
+}
+
+.modal__preview-warn {
+  color: var(--brick);
+}
+
+/* ---- 全局轻提示 ---- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 1100;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cream);
+  background: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 4px 4px 0 rgba(59, 43, 32, 0.3);
+}
+
+.toast--warn {
+  background: var(--brick);
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}

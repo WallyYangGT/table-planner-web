@@ -3,6 +3,7 @@ import TotalHeader from './components/TotalHeader.vue'
 import GuestPanel from './components/GuestPanel.vue'
 import TableBoard from './components/TableBoard.vue'
 import { drag } from './composables/useDrag'
+import { toast } from './composables/useToast'
 </script>
 
 <template>
@@ -24,6 +25,20 @@ import { drag } from './composables/useDrag'
         <span class="drag-ghost__x">×{{ drag.guest.multiplier }}</span>
         <span class="drag-ghost__name">{{ drag.guest.name }}</span>
       </div>
+    </Teleport>
+
+    <!-- 全局轻提示 -->
+    <Teleport to="body">
+      <Transition name="toast">
+        <div
+          v-if="toast.visible"
+          class="toast"
+          :class="`toast--${toast.kind}`"
+          role="status"
+        >
+          {{ toast.message }}
+        </div>
+      </Transition>
     </Teleport>
   </div>
 </template>

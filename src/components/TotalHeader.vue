@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { seatingStore } from '../stores/seating'
+import HeaderActions from './HeaderActions.vue'
 
 const { totalHeadcount, assignedHeadcount, unassignedHeadcount, totalSeats } = seatingStore
 </script>
@@ -32,6 +33,13 @@ const { totalHeadcount, assignedHeadcount, unassignedHeadcount, totalSeats } = s
         <span class="stat__label">总座位</span>
       </li>
     </ul>
+
+    <HeaderActions class="header__actions" />
+
+    <!-- 项目书 §7.9：总座位不足时顶栏常驻提示（不阻断操作） -->
+    <p v-if="totalSeats < totalHeadcount" class="header__warn" role="alert">
+      ⚠ 总座位 {{ totalSeats }} 少于总人数 {{ totalHeadcount }}，请增加桌数或每桌人数
+    </p>
   </header>
 </template>
 
@@ -128,5 +136,16 @@ const { totalHeadcount, assignedHeadcount, unassignedHeadcount, totalSeats } = s
 .stat--warn {
   background: var(--brick);
   color: var(--cream);
+}
+
+.header__warn {
+  flex-basis: 100%;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--cream);
+  background: var(--brick);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
 }
 </style>
