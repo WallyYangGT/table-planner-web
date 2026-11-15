@@ -81,4 +81,4 @@ diff -r dist "D:/static-site/table-planner"   # 无输出=发布成功；有 Onl
 - **localStorage**：读写全部 try/catch（隐私模式/禁存储 getter 会抛 SecurityError，已兜底内存模式）；自动保存防抖 250ms + pagehide/visibilitychange 立即落盘（后台节流丢档教训）。
 - **自动化测试环境**：ZCode 内嵌浏览器无 OS 焦点时真实键鼠事件不投递——用 `requestSubmit` / `evaluate(el=>el.click())` / 合成 PointerEvent 替代；打印与存储注入场景用 CDP。属环境限制，不是应用 bug。
 - **Vue scoped**：父组件样式够不到子组件内部（打印隐藏 `.guest__icon` 踩过）——跨组件覆盖放 theme.css 全局（必要时 `!important` 压子组件 nowrap）或用 `:deep()`。
-- **pc 布局**：≥1200px 左栏 460px 双列宾客列表、≥1500px 520px；**1200px 断点在 App.vue（workspace 列宽）与 GuestPanel.vue（列表两列）各出现一次，两处必须同步修改**，否则会出现"窄栏两列/宽栏单列"；改动时同步检查桌区 auto-fill 列数。
+- **pc 布局**：≥1200px 左栏 460px 双列宾客列表、≥1500px 520px；**1200px 断点在 App.vue（workspace 列宽）与 GuestPanel.vue（列表两列）各出现一次，两处必须同步修改**，否则会出现"窄栏两列/宽栏单列"；改动时同步检查桌区 auto-fill 列数。双列窄卡按"姓名 ≤6 字"假设收紧（13px 字号、行高约 39px，1200 档姓名可用 78px），6 字以上省略号+悬停全名——若放宽字数假设需同步重算内距/间距。
