@@ -143,7 +143,9 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
 
 <style scoped>
 .table {
-  --seat-row: 32px; /* 一个座位的行高：宾客卡与空位格统一，×n 宾客占 n 行（与 CSV 口径一致） */
+  /* 一个座位的行高：宾客卡与空位格统一，×n 宾客占 n 行（与 CSV 口径一致）
+     = 内容 24px + 卡片纵向 padding 4px + 上下边框（随 --border-w 走） */
+  --seat-row: calc(24px + 4px + 2 * var(--border-w));
   background: var(--cream);
   border: var(--border-w) solid var(--ink);
   border-radius: var(--radius);
@@ -353,6 +355,21 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
 
   .table__empty {
     display: none;
+  }
+
+  /* 打印时姓名可能换行：座位行改为"至少一行高、随内容增高"，卡片不再钉死 32px
+     （复审 P2-1：避免长姓名垂直溢出压进下一座位行）；座位卡本身不跨页拆开 */
+  .table__seats {
+    grid-auto-rows: minmax(var(--seat-row), auto);
+  }
+
+  .table__seat {
+    break-inside: avoid;
+  }
+
+  .table__seat :deep(.guest) {
+    height: auto;
+    min-height: 100%;
   }
 }
 </style>
