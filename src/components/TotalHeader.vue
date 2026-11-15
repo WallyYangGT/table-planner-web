@@ -113,7 +113,7 @@ const { totalHeadcount, assignedHeadcount, unassignedHeadcount, totalSeats } = s
 }
 
 .stat--total {
-  background: var(--primary);
+  background: var(--primary-deep);
   color: var(--cream);
 }
 

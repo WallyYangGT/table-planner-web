@@ -10,20 +10,28 @@ const headcount = computed(() => seatingStore.tableHeadcount(props.table.id))
 const seated = computed(() => seatingStore.guestsOf(props.table.id))
 const isFull = computed(() => headcount.value >= seatsPerTable.value)
 const isOver = computed(() => headcount.value > seatsPerTable.value)
+const countAria = computed(
+  () =>
+    `已安排 ${headcount.value} 人，上限 ${seatsPerTable.value} 人${isOver.value ? '，已超员' : ''}`,
+)
 </script>
 
 <template>
-  <article class="table" :class="{ 'table--full': isFull, 'table--over': isOver }">
+  <article class="table" :class="{ 'table--full': isFull && !isOver, 'table--over': isOver }">
     <header class="table__head">
       <h3 class="table__name">{{ table.name }}</h3>
-      <span class="table__count" :class="{ 'table__count--full': isFull }">
+      <span
+        class="table__count"
+        :class="{ 'table__count--full': isFull && !isOver, 'table__count--over': isOver }"
+      >
         {{ headcount }}/{{ seatsPerTable }}
+        <span class="sr-only">{{ countAria }}</span>
       </span>
     </header>
 
     <ul class="table__seats">
       <li v-for="guest in seated" :key="guest.id" class="table__guest">
-        {{ guest.name }}
+        <span class="table__guest-name">{{ guest.name }}</span>
         <i v-if="guest.multiplier > 1" class="table__x">×{{ guest.multiplier }}</i>
       </li>
     </ul>
@@ -60,6 +68,21 @@ const isOver = computed(() => headcount.value > seatsPerTable.value)
   background: var(--sand);
 }
 
+/* 超员警示：整卡砖红描边 + 砖红桌头（项目书 §7.3：保留现状 + 标红） */
+.table--over {
+  border-color: var(--brick);
+  box-shadow: 4px 4px 0 var(--brick);
+}
+
+.table--over:hover {
+  box-shadow: 6px 6px 0 var(--brick);
+}
+
+.table--over .table__head {
+  background: var(--brick);
+  color: var(--cream);
+}
+
 .table__name {
   font-size: 15px;
   font-weight: 900;
@@ -84,6 +107,11 @@ const isOver = computed(() => headcount.value > seatsPerTable.value)
   color: var(--cream);
 }
 
+.table__count--over {
+  background: var(--brick);
+  color: var(--cream);
+}
+
 .table__seats {
   display: flex;
   flex-direction: column;
@@ -104,11 +132,20 @@ const isOver = computed(() => headcount.value > seatsPerTable.value)
   border-radius: var(--radius);
 }
 
+.table__guest-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .table__x {
+  flex: none;
   font-style: normal;
   font-size: 12px;
   font-weight: 900;
-  color: var(--primary);
+  color: var(--brick);
 }
 
 .table__empty {
