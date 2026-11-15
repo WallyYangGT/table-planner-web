@@ -280,7 +280,9 @@ function onRemoved(): void {
 }
 
 /* ---- PC（≥1200px）双列宾客列表：左栏加宽到 460px/520px（App.vue），
-     列表改两列网格；窄卡收紧内距/图标给姓名留空间，超长仍省略号+悬停全名 ---- */
+     列表改两列网格；窄卡按"姓名 ≤6 字"假设收紧内距/图标/字号——
+     6 字（13px×6=78px）在 1200 档（78px 可用）完整显示，≥1500 档可到 8 字，
+     超长仍省略号+悬停全名；行高压到约 40px，同屏多看约三成宾客 ---- */
 @media (min-width: 1200px) {
   .guests__list {
     display: grid;
@@ -289,21 +291,29 @@ function onRemoved(): void {
   }
 
   .guests__list :deep(.guest) {
-    padding: 6px 7px;
-    gap: 6px;
+    padding: 5px 6px;
+    gap: 4px;
   }
 
   .guests__list :deep(.guest__x) {
-    width: 32px;
+    width: 27px;
+    height: 26px;
+    font-size: 13px;
   }
 
   .guests__list :deep(.guest__icon) {
     width: 24px;
     height: 24px;
+    font-size: 12px;
   }
 
   .guests__list :deep(.guest__name) {
-    font-size: 14px;
+    font-size: 13px;
+  }
+
+  .guests__list :deep(.guest__edit) {
+    padding: 2px 5px;
+    font-size: 13px;
   }
 }
 
