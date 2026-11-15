@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { GUEST_NAME_MAX, seatingStore } from '../stores/seating'
 import { drag } from '../composables/useDrag'
 import GuestCard from './GuestCard.vue'
@@ -23,6 +23,14 @@ function matches(name: string): boolean {
 }
 const filteredUnassigned = computed(() => unassignedGuests.value.filter((g) => matches(g.name)))
 const filteredAssigned = computed(() => assignedGuests.value.filter((g) => matches(g.name)))
+
+// 数据被清空时重置搜索，让空态回到"还没有宾客"口径
+watch(
+  () => guests.value.length,
+  (n) => {
+    if (n === 0) search.value = ''
+  },
+)
 
 /* ---- 已安排折叠区 ---- */
 const assignedOpen = ref(false)

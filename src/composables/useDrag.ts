@@ -104,11 +104,17 @@ function activate(): void {
   if (!scrollRafId) scrollRafId = requestAnimationFrame(edgeScrollStep)
 }
 
-/* ---- 收尾（cancel 与落点后的 finish 共用清理逻辑） ---- */
-
-function finish(): void {
+/**
+ * 收尾。keepSwallow：落点后保留吞除监听到首次 click 或超时兜底（防拖后误点卡片）；
+ * 取消路径（Esc/失焦/超员拒绝等）立即移除，避免吞掉用户下一次点击。
+ */
+function finish(keepSwallow = false): void {
   const s = session
   if (!s) return
+  if (!keepSwallow && s.swallow) {
+    document.removeEventListener('click', s.swallow, { capture: true })
+    s.swallow = undefined
+  }
   window.removeEventListener('pointermove', onMove)
   window.removeEventListener('pointerup', onUp)
   window.removeEventListener('pointercancel', onCancel)
@@ -145,7 +151,7 @@ function finish(): void {
 
 /** 取消拖拽：不落点 */
 function cancel(): void {
-  finish()
+  finish(false)
 }
 
 /* ---- 落点计算 ---- */
@@ -287,7 +293,7 @@ function onUp(ev: PointerEvent): void {
       seatingStore.moveGuest(guestId, null)
     }
   }
-  finish()
+  finish(true)
 }
 
 function onCancel(ev: PointerEvent): void {

@@ -169,11 +169,14 @@ watch(menuOpen, (open) => {
 async function pick(tableId: string | null): Promise<void> {
   moveGuest(props.guest.id, tableId)
   closeMenu()
-  // 移动后 GuestCard 卸载重建：等 Vue 更新完再聚焦新位置的移桌按钮
+  // 移动后 GuestCard 卸载重建：等 Vue 更新完再聚焦新位置的移桌按钮；
+  // id 来自存档时可能含特殊字符，用 CSS.escape；找不到则回退到添加输入框
   await nextTick()
-  document
-    .querySelector<HTMLButtonElement>(`[data-guest-id="${props.guest.id}"] .guest__move`)
-    ?.focus()
+  const btn = document.querySelector<HTMLButtonElement>(
+    `[data-guest-id="${CSS.escape(props.guest.id)}"] .guest__move`,
+  )
+  if (btn) btn.focus()
+  else document.querySelector<HTMLInputElement>('input.guests__input')?.focus()
 }
 
 function onMoveBtnKeydown(e: KeyboardEvent): void {

@@ -62,25 +62,33 @@ function step(field: 'tableCount' | 'seatsPerTable', delta: number): void {
 function sanitizeDraft(field: 'tableCount' | 'seatsPerTable'): void {
   const [min, max] = rangeOf(field)
   const raw = draft[field] as number | string | null
+  if (raw === null || (typeof raw === 'string' && raw.trim() === '')) {
+    draft[field] = fallbackOf(field)
+    return
+  }
   const n = typeof raw === 'number' ? raw : Number(raw)
-  if (raw === '' || raw === null || !Number.isFinite(n)) {
+  if (!Number.isFinite(n)) {
     draft[field] = fallbackOf(field)
     return
   }
   draft[field] = clamp(Math.round(n), min, max)
 }
 
-/** 预览与应用使用同一套净化后的草稿值，保证"所见即所应用" */
+/** 预览与应用使用同一套净化后的草稿值，保证"所见即所应用"；判空口径与 store.sanitize 一致 */
 const effTableCount = computed(() => {
   const raw = draft.tableCount as number | string | null
-  if (raw === '' || raw === null || !Number.isFinite(Number(raw))) return tables.value.length
-  return clamp(Math.round(Number(raw)), TABLE_COUNT_MIN, TABLE_COUNT_MAX)
+  if (raw === null || (typeof raw === 'string' && raw.trim() === '')) return tables.value.length
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return tables.value.length
+  return clamp(Math.round(n), TABLE_COUNT_MIN, TABLE_COUNT_MAX)
 })
 
 const effSeats = computed(() => {
   const raw = draft.seatsPerTable as number | string | null
-  if (raw === '' || raw === null || !Number.isFinite(Number(raw))) return settings.value.seatsPerTable
-  return clamp(Math.round(Number(raw)), SEATS_PER_TABLE_MIN, SEATS_PER_TABLE_MAX)
+  if (raw === null || (typeof raw === 'string' && raw.trim() === '')) return settings.value.seatsPerTable
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return settings.value.seatsPerTable
+  return clamp(Math.round(n), SEATS_PER_TABLE_MIN, SEATS_PER_TABLE_MAX)
 })
 
 /** 应用后将被退回名单的宾客（模拟减桌迁移，绝不静默丢数据） */

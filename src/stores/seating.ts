@@ -276,7 +276,11 @@ function validateArchive(raw: unknown): ValidateResult {
       return { ok: false, error: `存档第 ${i + 1} 个宾客条目格式无效` }
     }
   }
-  const headcount = p.guests.reduce((sum, g) => sum + (Number(g?.multiplier) || 1), 0)
+  const headcount = p.guests.reduce((sum, g) => {
+    // 摘要与 applyArchive 使用同一套倍数钳位，避免"摘要虚高"
+    const m = clamp(Math.round(Number(g?.multiplier)) || 1, 1, 3) || 1
+    return sum + m
+  }, 0)
   const savedAt = typeof p.savedAt === 'string' ? ` · 保存于 ${p.savedAt.slice(0, 10)}` : ''
   const tableNote =
     p.tables.length > TABLE_COUNT_MAX ? ` · 超出 ${TABLE_COUNT_MAX} 桌的部分将退回名单` : ''
@@ -295,9 +299,11 @@ function applyArchive(raw: unknown): void {
   const p = raw as ArchivePayload
 
   const allTables: TableInfo[] = []
+  const seenTableIds = new Set<string>()
   for (const t of p.tables) {
     let id = typeof t.id === 'string' && t.id ? t.id : uid('t')
-    if (allTables.some((x) => x.id === id)) id = uid('t')
+    if (seenTableIds.has(id)) id = uid('t')
+    seenTableIds.add(id)
     const name =
       typeof t.name === 'string' && t.name.trim()
         ? t.name.trim().slice(0, TABLE_NAME_MAX)
@@ -306,7 +312,7 @@ function applyArchive(raw: unknown): void {
   }
   // 桌数上限：超出部分的宾客退回名单（tableId 校验只认保留的桌）
   const keptTables = allTables.slice(0, TABLE_COUNT_MAX)
-  const seenTableIds = new Set(keptTables.map((t) => t.id))
+  const keptTableIds = new Set(keptTables.map((t) => t.id))
   const tables: TableInfo[] =
     keptTables.length > 0 ? keptTables : [{ id: uid('t'), name: defaultTableName(0) }]
 
@@ -322,7 +328,7 @@ function applyArchive(raw: unknown): void {
         : '未命名'
     const multiplier = (clamp(Math.round(Number(g.multiplier)) || 1, 1, 3) || 1) as Multiplier
     const tableId =
-      typeof g.tableId === 'string' && seenTableIds.has(g.tableId) ? g.tableId : null
+      typeof g.tableId === 'string' && keptTableIds.has(g.tableId) ? g.tableId : null
     const order = Number.isFinite(Number(g.order)) ? Math.max(0, Math.round(Number(g.order))) : 0
     guests.push({ id, name, multiplier, tableId, order })
   }

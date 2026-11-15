@@ -44,9 +44,9 @@ function onKeydown(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return
   e.preventDefault()
   if (confirmClear.value) {
-    confirmClear.value = false
+    cancelClear()
   } else if (pendingImport.value) {
-    pendingImport.value = null
+    cancelImport()
   } else {
     emit('close')
   }
