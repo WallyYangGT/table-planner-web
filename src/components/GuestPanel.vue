@@ -123,7 +123,7 @@ function onRemoved(): void {
 
     <ul
       v-if="filteredUnassigned.length > 0"
-      class="guests__list"
+      class="guests__list guests__list--shrinkable"
       :class="{ 'guests__list--droppable': poolHovered }"
       data-drop="pool"
     >
@@ -279,39 +279,58 @@ function onRemoved(): void {
   padding-right: 4px;
 }
 
-/* ---- PC（≥1200px）双列宾客列表：左栏加宽到 460px/520px（App.vue），
-     列表改两列网格；窄卡按"姓名 ≤6 字"假设收紧内距/图标/字号——
-     6 字（13px×6=78px）在 1200 档（78px 可用）完整显示，≥1500 档可到 8 字，
-     超长仍省略号+悬停全名；行高压到约 40px，同屏多看约三成宾客 ---- */
+/* 有宾客时列表收缩为内容高度（折叠区紧跟其后，内容整体从上往下排）；
+   宾客多到超出面板时列表占据剩余空间并滚动。固定区块不参与收缩。 */
+.guests__head,
+.guests__form,
+.guests__hint,
+.guests__actions,
+.guests__toolbar,
+.guests__assigned {
+  flex-shrink: 0;
+}
+
+.guests__list--shrinkable {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* ---- PC（≥1200px）双列宾客列表：左栏 478px/538px（App.vue 同断点需同步改），
+     列表改两列网格；窄卡按"姓名 ≤6 字"假设收紧——
+     scrollbar-gutter 预留滚动条宽度后，1200 档姓名可用约 83px（≥13px×6+5px 余量），
+     6 字完整显示、7 字起省略号+悬停全名；行高约 39px ---- */
 @media (min-width: 1200px) {
-  .guests__list {
+  .guests__list--shrinkable {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
+    gap: 6px;
+    padding-right: 2px;
+    scrollbar-gutter: stable;
   }
 
-  .guests__list :deep(.guest) {
-    padding: 5px 6px;
+  .guests__list :deep(.guest--full) {
+    padding: 5px;
     gap: 4px;
   }
 
-  .guests__list :deep(.guest__x) {
+  .guests__list :deep(.guest--full .guest__x) {
     width: 27px;
     height: 26px;
     font-size: 13px;
   }
 
-  .guests__list :deep(.guest__icon) {
+  .guests__list :deep(.guest--full .guest__icon) {
     width: 24px;
     height: 24px;
-    font-size: 12px;
-  }
-
-  .guests__list :deep(.guest__name) {
     font-size: 13px;
   }
 
-  .guests__list :deep(.guest__edit) {
+  .guests__list :deep(.guest--full .guest__name) {
+    font-size: 13px;
+  }
+
+  .guests__list :deep(.guest--full .guest__edit) {
     padding: 2px 5px;
     font-size: 13px;
   }

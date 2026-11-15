@@ -103,16 +103,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   }
 }
 
-/* ---- PC 双列宾客列表（人多了单列看不全）：加宽左栏换取双列，桌区列数随剩余宽度自适应 ---- */
+/* ---- PC 双列宾客列表（人多了单列看不全）：加宽左栏换取双列，桌区列数随剩余宽度自适应
+     （478/538 已为滚动条 gutter 预留宽度，见 GuestPanel 同断点说明） ---- */
 @media (min-width: 1200px) {
   .workspace {
-    grid-template-columns: 460px 1fr;
+    grid-template-columns: 478px 1fr;
   }
 }
 
 @media (min-width: 1500px) {
   .workspace {
-    grid-template-columns: 520px 1fr;
+    grid-template-columns: 538px 1fr;
   }
 }
 
