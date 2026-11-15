@@ -6,8 +6,9 @@ const { tables, settings } = seatingStore
 </script>
 
 <template>
-  <section class="board">
-    <p class="board__summary">共 {{ tables.length }} 桌 · 每桌 {{ settings.seatsPerTable }} 人</p>
+  <section class="board" data-board>
+    <h2 class="sr-only">桌位区</h2>
+    <p class="board__summary">共 {{ tables.length }} 桌 · 每桌 {{ settings.seatsPerTable }} 人 · 拖动宾客分桌</p>
     <div class="board__grid">
       <TableCard v-for="table in tables" :key="table.id" :table="table" />
     </div>

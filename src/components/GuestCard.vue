@@ -1,23 +1,37 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import type { Guest, Multiplier } from '../types'
-import { seatingStore } from '../stores/seating'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import type { Guest } from '../types'
+import { GUEST_NAME_MAX, seatingStore } from '../stores/seating'
+import { beginDrag, drag } from '../composables/useDrag'
 
-const props = defineProps<{ guest: Guest }>()
+const props = withDefaults(
+  defineProps<{ guest: Guest; variant?: 'full' | 'compact' }>(),
+  { variant: 'full' },
+)
 
-const { cycleMultiplier, removeGuest, renameGuest } = seatingStore
+const emit = defineEmits<{ removed: [guestId: string] }>()
 
+const { cycleMultiplier, removeGuest, renameGuest, moveGuest, canSeat, tableHeadcount, settings, tables } =
+  seatingStore
+
+const rootEl = ref<HTMLElement | null>(null)
+defineExpose({ rootEl })
+
+/* ---- 拖拽入口：按钮上的按下不触发拖拽 ---- */
+function onPointerDown(e: PointerEvent): void {
+  if (editing.value) return
+  if ((e.target as HTMLElement).closest('button')) return
+  beginDrag(props.guest, e)
+}
+
+/* ---- 人数标记 ---- */
+const nextMultiplier = computed(() => ((props.guest.multiplier % 3) + 1) as 1 | 2 | 3)
+
+/* ---- 改名（仅 full 形态） ---- */
 const editing = ref(false)
 const draft = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
 const renameBtnEl = ref<HTMLButtonElement | null>(null)
-
-/** 删除二段确认：首次点击进入确认态，3 秒无操作自动复位 */
-const confirmingDelete = ref(false)
-let confirmTimer: ReturnType<typeof setTimeout> | undefined
-
-/** 下一个倍数档位，用于按钮提示 */
-const nextMultiplier = computed(() => ((props.guest.multiplier % 3) + 1) as Multiplier)
 
 function startEdit(): void {
   draft.value = props.guest.name
@@ -55,24 +69,138 @@ function onEditKeydown(e: KeyboardEvent): void {
   }
 }
 
+/* ---- 删除二段确认：首次点击进入确认态，Esc 可取消 ---- */
+const DELETE_CONFIRM_MS = 5000
+const confirmingDelete = ref(false)
+let confirmTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(confirmTimer))
+
 function onDeleteClick(): void {
   if (!confirmingDelete.value) {
     confirmingDelete.value = true
-    confirmTimer = setTimeout(() => (confirmingDelete.value = false), 3000)
+    confirmTimer = setTimeout(() => (confirmingDelete.value = false), DELETE_CONFIRM_MS)
     return
   }
+  doRemove()
+}
+
+function doRemove(): void {
+  const id = props.guest.id
   clearTimeout(confirmTimer)
-  removeGuest(props.guest.id)
+  confirmingDelete.value = false
+  removeGuest(id)
+  emit('removed', id)
 }
 
 function onDeleteBlur(): void {
   confirmingDelete.value = false
   clearTimeout(confirmTimer)
 }
+
+function onDeleteKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && confirmingDelete.value) {
+    e.preventDefault()
+    e.stopPropagation()
+    confirmingDelete.value = false
+    clearTimeout(confirmTimer)
+  }
+}
+
+/* ---- 移桌菜单（键盘/触屏的等价分桌路径；Teleport 到 body 避免被滚动容器裁剪） ---- */
+const MENU_W = 200
+const MENU_H_EST = 240
+const menuOpen = ref(false)
+const menuEl = ref<HTMLElement | null>(null)
+const moveBtnEl = ref<HTMLButtonElement | null>(null)
+const menuPos = ref({ left: 0, top: 0, above: false })
+
+function toggleMenu(): void {
+  if (menuOpen.value) {
+    closeMenu()
+    return
+  }
+  const btn = moveBtnEl.value
+  if (!btn) return
+  const rect = btn.getBoundingClientRect()
+  const left = Math.max(8, Math.min(rect.right - MENU_W, window.innerWidth - MENU_W - 8))
+  const belowFits = rect.bottom + MENU_H_EST + 8 < window.innerHeight
+  menuPos.value = {
+    left,
+    top: belowFits ? rect.bottom + 6 : rect.top - 6,
+    above: !belowFits,
+  }
+  menuOpen.value = true
+  nextTick(() =>
+    menuEl.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus(),
+  )
+}
+
+function closeMenu(): void {
+  menuOpen.value = false
+}
+
+function onDocPointerDown(ev: PointerEvent): void {
+  const t = ev.target as Node
+  if (menuEl.value?.contains(t)) return
+  if (moveBtnEl.value?.contains(t)) return
+  closeMenu()
+}
+
+function onWinScrollOrResize(): void {
+  closeMenu()
+}
+
+watch(menuOpen, (open) => {
+  if (open) {
+    document.addEventListener('pointerdown', onDocPointerDown, true)
+    window.addEventListener('scroll', onWinScrollOrResize, true)
+    window.addEventListener('resize', onWinScrollOrResize)
+  } else {
+    document.removeEventListener('pointerdown', onDocPointerDown, true)
+    window.removeEventListener('scroll', onWinScrollOrResize, true)
+    window.removeEventListener('resize', onWinScrollOrResize)
+  }
+})
+
+function pick(tableId: string | null): void {
+  moveGuest(props.guest.id, tableId)
+  closeMenu()
+  moveBtnEl.value?.focus()
+}
+
+function onMenuKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    closeMenu()
+    moveBtnEl.value?.focus()
+  }
+}
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown, true)
+  window.removeEventListener('scroll', onWinScrollOrResize, true)
+  window.removeEventListener('resize', onWinScrollOrResize)
+  clearTimeout(confirmTimer)
+})
+
+/* ---- 折叠区显示所在桌名 ---- */
+const tableLabel = computed(() => {
+  if (props.variant !== 'full' || !props.guest.tableId) return ''
+  return tables.value.find((t) => t.id === props.guest.tableId)?.name ?? ''
+})
+
+const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.id)
 </script>
 
 <template>
-  <article class="guest">
+  <article
+    ref="rootEl"
+    class="guest"
+    :class="[`guest--${variant}`, { 'guest--dragging': isDragging }]"
+    tabindex="-1"
+    @pointerdown="onPointerDown"
+  >
     <button
       class="guest__x"
       :class="`guest__x--m${guest.multiplier}`"
@@ -89,15 +217,17 @@ function onDeleteBlur(): void {
       v-model="draft"
       class="input guest__edit"
       type="text"
-      maxlength="30"
+      :maxlength="GUEST_NAME_MAX"
       aria-label="修改姓名"
       @keydown="onEditKeydown"
       @blur="commitEdit(false)"
     />
-    <span v-else class="guest__name">{{ guest.name }}</span>
+    <span v-else class="guest__name" :title="guest.name">{{ guest.name }}</span>
+
+    <span v-if="tableLabel" class="guest__table-chip">{{ tableLabel }}</span>
 
     <button
-      v-if="!editing"
+      v-if="!editing && variant === 'full'"
       ref="renameBtnEl"
       class="guest__icon"
       title="改名"
@@ -106,13 +236,64 @@ function onDeleteBlur(): void {
     >
       ✎
     </button>
+
+    <button
+      ref="moveBtnEl"
+      class="guest__icon"
+      title="移动到其他桌"
+      :aria-label="`移动 ${guest.name} 到其他桌`"
+      :aria-expanded="menuOpen"
+      aria-haspopup="menu"
+      @click.stop="toggleMenu"
+    >
+      ⇄
+    </button>
+
+    <Teleport to="body">
+      <div
+        v-if="menuOpen"
+        ref="menuEl"
+        class="guest__menu"
+        :class="{ 'guest__menu--above': menuPos.above }"
+        :style="{ left: `${menuPos.left}px`, top: `${menuPos.top}px` }"
+        role="menu"
+        @keydown="onMenuKeydown"
+      >
+        <p class="guest__menu-title">移动「{{ guest.name }}」到：</p>
+        <button
+          v-if="guest.tableId"
+          class="guest__menu-item"
+          role="menuitem"
+          @click="pick(null)"
+        >
+          <span>↩ 回到名单</span>
+        </button>
+        <button
+          v-for="t in tables"
+          :key="t.id"
+          class="guest__menu-item"
+          :class="{ 'guest__menu-item--current': t.id === guest.tableId }"
+          role="menuitem"
+          :disabled="t.id === guest.tableId || !canSeat(guest.id, t.id)"
+          @click="pick(t.id)"
+        >
+          <span>{{ t.name }}</span>
+          <span class="guest__menu-count">
+            {{ tableHeadcount(t.id) }}/{{ settings.seatsPerTable }}
+            <span v-if="t.id === guest.tableId">（当前）</span>
+          </span>
+        </button>
+      </div>
+    </Teleport>
+
     <button
       class="guest__icon"
       :class="{ 'guest__icon--confirm': confirmingDelete }"
-      :title="confirmingDelete ? '再点一次确认删除' : '删除'"
+      :title="confirmingDelete ? '再点一次确认删除（Esc 取消）' : '删除'"
       :aria-label="confirmingDelete ? `确认删除 ${guest.name}` : `删除 ${guest.name}`"
       @click="onDeleteClick"
       @blur="onDeleteBlur"
+      @keydown="onDeleteKeydown"
     >
       {{ confirmingDelete ? '？' : '✕' }}
     </button>
@@ -129,6 +310,18 @@ function onDeleteBlur(): void {
   border: var(--border-w) solid var(--ink);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.guest--compact {
+  padding: 5px 6px;
+  gap: 6px;
+  box-shadow: none;
+}
+
+.guest--dragging {
+  opacity: 0.4;
 }
 
 .guest__x {
@@ -178,6 +371,16 @@ function onDeleteBlur(): void {
   font-size: 14px;
 }
 
+.guest__table-chip {
+  flex: none;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cream);
+  background: var(--brown);
+  border-radius: var(--radius);
+}
+
 .guest__icon {
   flex: none;
   width: 26px;
@@ -200,5 +403,85 @@ function onDeleteBlur(): void {
   border-color: var(--ink);
   color: var(--cream);
   font-weight: 900;
+}
+
+/* ---- 紧凑形态（桌内） ---- */
+.guest--compact .guest__name {
+  font-size: 13px;
+}
+
+.guest--compact .guest__x {
+  width: 32px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.guest--compact .guest__icon {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+/* ---- 移桌菜单（Teleport 到 body，fixed 定位） ---- */
+.guest__menu {
+  position: fixed;
+  z-index: 1000;
+  width: 200px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.guest__menu--above {
+  transform: translateY(-100%);
+}
+
+.guest__menu-title {
+  padding: 2px 6px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--brown);
+}
+
+.guest__menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 2px 0;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.guest__menu-item:hover:not(:disabled) {
+  background: var(--mustard);
+}
+
+.guest__menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.guest__menu-item--current {
+  background: var(--paper-deep);
+}
+
+.guest__menu-count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brown);
 }
 </style>

@@ -2,6 +2,7 @@
 import TotalHeader from './components/TotalHeader.vue'
 import GuestPanel from './components/GuestPanel.vue'
 import TableBoard from './components/TableBoard.vue'
+import { drag } from './composables/useDrag'
 </script>
 
 <template>
@@ -11,6 +12,19 @@ import TableBoard from './components/TableBoard.vue'
       <GuestPanel class="workspace__left" />
       <TableBoard class="workspace__right" />
     </main>
+
+    <!-- 拖拽跟随的幽灵卡片（全局唯一） -->
+    <Teleport to="body">
+      <div
+        v-if="drag.active && drag.guest"
+        class="drag-ghost"
+        :style="{ transform: `translate(${drag.x + 14}px, ${drag.y + 12}px)` }"
+        aria-hidden="true"
+      >
+        <span class="drag-ghost__x">×{{ drag.guest.multiplier }}</span>
+        <span class="drag-ghost__name">{{ drag.guest.name }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>
 

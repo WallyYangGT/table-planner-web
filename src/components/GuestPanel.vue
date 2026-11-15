@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import { seatingStore } from '../stores/seating'
+import { computed, nextTick, ref } from 'vue'
+import { GUEST_NAME_MAX, seatingStore } from '../stores/seating'
+import { drag } from '../composables/useDrag'
 import GuestCard from './GuestCard.vue'
 
-const { addGuest, unassignedGuests, guests } = seatingStore
+const { addGuest, unassignedGuests, assignedGuests, assignedHeadcount, guests, tables } =
+  seatingStore
 
 const draftName = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
@@ -11,6 +13,21 @@ const inputEl = ref<HTMLInputElement | null>(null)
 function submitDraft(): void {
   addGuest(draftName.value)
   draftName.value = ''
+  nextTick(() => inputEl.value?.focus())
+}
+
+/* ---- 已安排折叠区 ---- */
+const assignedOpen = ref(false)
+const assignedCount = computed(() => assignedGuests.value.length)
+const poolHovered = computed(() => drag.active && drag.target?.kind === 'pool')
+
+function tableName(id: string | null): string {
+  if (!id) return ''
+  return tables.value.find((t) => t.id === id)?.name ?? ''
+}
+
+/** 删除后焦点回到添加输入框（终审认可的方案） */
+function onRemoved(): void {
   nextTick(() => inputEl.value?.focus())
 }
 </script>
@@ -28,23 +45,51 @@ function submitDraft(): void {
         v-model="draftName"
         class="input guests__input"
         type="text"
-        maxlength="30"
+        :maxlength="GUEST_NAME_MAX"
         placeholder="输入姓名，回车添加"
         aria-label="宾客姓名"
       />
       <button class="btn btn--primary" type="submit">添加</button>
     </form>
-    <p class="guests__hint">点击 × 切换一家几口（×1 → ×2 → ×3）</p>
+    <p class="guests__hint">点击 × 切换一家几口；拖动宾客到右侧桌位，或用宾客卡的 ⇄ 移桌</p>
 
-    <ul v-if="unassignedGuests.length > 0" class="guests__list">
+    <ul
+      v-if="unassignedGuests.length > 0"
+      class="guests__list"
+      :class="{ 'guests__list--droppable': poolHovered }"
+      data-drop="pool"
+    >
       <li v-for="guest in unassignedGuests" :key="guest.id" class="guests__item">
-        <GuestCard :guest="guest" />
+        <GuestCard :guest="guest" @removed="onRemoved" />
       </li>
     </ul>
-    <p v-else class="guests__empty" role="status">
+    <p
+      v-else
+      class="guests__empty"
+      :class="{ 'guests__empty--droppable': poolHovered }"
+      role="status"
+      data-drop="pool"
+    >
       <template v-if="guests.length > 0">全部宾客都已安排<br />可从右侧桌卡拖回名单</template>
       <template v-else>还没有宾客<br />在上方输入姓名开始吧</template>
     </p>
+
+    <section v-if="assignedCount > 0" class="guests__assigned">
+      <button
+        class="guests__assigned-toggle"
+        :aria-expanded="assignedOpen"
+        @click="assignedOpen = !assignedOpen"
+      >
+        <span>已安排 {{ assignedCount }} 位（{{ assignedHeadcount }} 人）</span>
+        <span class="guests__assigned-arrow" :class="{ open: assignedOpen }">▸</span>
+      </button>
+      <ul v-show="assignedOpen" class="guests__assigned-list">
+        <li v-for="guest in assignedGuests" :key="guest.id" class="guests__assigned-item">
+          <GuestCard :guest="guest" @removed="onRemoved" />
+          <span class="guests__assigned-table">坐席：{{ tableName(guest.tableId) }}</span>
+        </li>
+      </ul>
+    </section>
   </section>
 </template>
 
@@ -123,5 +168,66 @@ function submitDraft(): void {
   color: var(--brown);
   border: 2px dashed var(--sand);
   border-radius: var(--radius);
+}
+
+/* ---- 拖拽悬停反馈（未安排区可接收拖回） ---- */
+.guests__list--droppable,
+.guests__empty--droppable {
+  outline: 3px dashed var(--primary);
+  outline-offset: 3px;
+}
+
+/* ---- 已安排折叠区 ---- */
+.guests__assigned {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px solid var(--sand);
+}
+
+.guests__assigned-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--paper-deep);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.guests__assigned-arrow {
+  transition: transform 0.15s ease;
+}
+
+.guests__assigned-arrow.open {
+  transform: rotate(90deg);
+}
+
+.guests__assigned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding-right: 4px;
+}
+
+.guests__assigned-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guests__assigned-table {
+  padding-left: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brown);
 }
 </style>

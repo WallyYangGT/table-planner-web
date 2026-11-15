@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import type { TableInfo } from '../types'
 import { seatingStore } from '../stores/seating'
+import { drag } from '../composables/useDrag'
+import GuestCard from './GuestCard.vue'
 
 const props = defineProps<{ table: TableInfo }>()
 
@@ -14,10 +16,27 @@ const countAria = computed(
   () =>
     `已安排 ${headcount.value} 人，上限 ${seatsPerTable.value} 人${isOver.value ? '，已超员' : ''}`,
 )
+
+/* 拖拽悬停状态（useDrag 的全局 drag 状态） */
+const isHoverTarget = computed(
+  () => drag.active && drag.target?.kind === 'table' && drag.target.tableId === props.table.id,
+)
+const isForbidden = computed(() => isHoverTarget.value && drag.forbidden)
+const isShaking = computed(() => drag.shakeTableId === props.table.id)
 </script>
 
 <template>
-  <article class="table" :class="{ 'table--full': isFull && !isOver, 'table--over': isOver }">
+  <article
+    class="table"
+    :class="{
+      'table--full': isFull && !isOver,
+      'table--over': isOver,
+      'table--droppable': isHoverTarget && !isForbidden,
+      'table--forbidden': isForbidden,
+      'table--shake': isShaking,
+    }"
+    :data-table-id="table.id"
+  >
     <header class="table__head">
       <h3 class="table__name">{{ table.name }}</h3>
       <span
@@ -30,13 +49,12 @@ const countAria = computed(
     </header>
 
     <ul class="table__seats">
-      <li v-for="guest in seated" :key="guest.id" class="table__guest">
-        <span class="table__guest-name">{{ guest.name }}</span>
-        <i v-if="guest.multiplier > 1" class="table__x">×{{ guest.multiplier }}</i>
+      <li v-for="guest in seated" :key="guest.id" class="table__seat" :data-guest-id="guest.id">
+        <GuestCard :guest="guest" variant="compact" />
       </li>
     </ul>
 
-    <p v-if="seated.length === 0" class="table__empty">空桌 · 宾客将从左侧拖入</p>
+    <p v-if="seated.length === 0" class="table__empty">空桌 · 拖入宾客，或用宾客卡的 ⇄ 移桌</p>
   </article>
 </template>
 
@@ -83,6 +101,45 @@ const countAria = computed(
   color: var(--cream);
 }
 
+/* ---- 拖拽悬停反馈 ---- */
+.table--droppable {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.table--forbidden {
+  outline: 3px solid var(--brick);
+  outline-offset: 2px;
+}
+
+.table--forbidden .table__head {
+  background: var(--brick);
+  color: var(--cream);
+}
+
+.table--shake {
+  animation: table-shake 0.4s ease;
+}
+
+@keyframes table-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
 .table__name {
   font-size: 15px;
   font-weight: 900;
@@ -120,32 +177,8 @@ const countAria = computed(
   min-height: 56px;
 }
 
-.table__guest {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  font-size: 14px;
-  font-weight: 700;
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius);
-}
-
-.table__guest-name {
-  flex: 1;
+.table__seat {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.table__x {
-  flex: none;
-  font-style: normal;
-  font-size: 12px;
-  font-weight: 900;
-  color: var(--brick);
 }
 
 .table__empty {
