@@ -352,8 +352,10 @@ const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.
   -webkit-user-select: none;
 }
 
+/* 紧凑形态（桌内）：高度恰好一个座位行 32px（内容 24 + padding 4 + 边框 4）；
+   ×n 时由 TableCard 让 li 跨 n 行、卡片撑满 */
 .guest--compact {
-  padding: 5px 6px;
+  padding: 2px 6px;
   gap: 6px;
   box-shadow: none;
 }

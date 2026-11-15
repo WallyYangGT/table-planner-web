@@ -120,16 +120,22 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
     </header>
 
     <ul class="table__seats">
-      <li v-for="guest in seated" :key="guest.id" class="table__seat" :data-guest-id="guest.id">
+      <li
+        v-for="guest in seated"
+        :key="guest.id"
+        class="table__seat"
+        :class="`table__seat--m${guest.multiplier}`"
+        :data-guest-id="guest.id"
+      >
         <GuestCard :guest="guest" variant="compact" @removed="onSeatRemoved(guest.order)" />
       </li>
       <li v-for="n in emptySlots" :key="`slot-${n}`" class="table__slot" aria-hidden="true">
         空位
       </li>
-      <li v-if="emptyCount > emptySlots" class="table__slot-more">
-        …还有 {{ emptyCount - emptySlots }} 个空位
-      </li>
     </ul>
+    <p v-if="emptyCount > emptySlots" class="table__slot-more">
+      …还有 {{ emptyCount - emptySlots }} 个空位
+    </p>
 
     <p v-if="seated.length === 0" class="table__empty">空桌 · 拖入宾客，或用宾客卡的 ⇄ 移桌</p>
   </article>
@@ -137,6 +143,7 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
 
 <style scoped>
 .table {
+  --seat-row: 32px; /* 一个座位的行高：宾客卡与空位格统一，×n 宾客占 n 行（与 CSV 口径一致） */
   background: var(--cream);
   border: var(--border-w) solid var(--ink);
   border-radius: var(--radius);
@@ -272,8 +279,9 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
 }
 
 .table__seats {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: var(--seat-row);
   gap: 4px;
   padding: 10px;
   min-height: 56px;
@@ -283,9 +291,25 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
   min-width: 0;
 }
 
-/* ---- 空位格 ---- */
+/* ×n 宾客占 n 个座位行（×1 默认 1 行） */
+.table__seat--m2 {
+  grid-row: span 2;
+}
+
+.table__seat--m3 {
+  grid-row: span 3;
+}
+
+/* 宾客卡撑满所占座位行，内容垂直居中 */
+.table__seat :deep(.guest) {
+  height: 100%;
+}
+
+/* ---- 空位格：与一个座位行等高 ---- */
 .table__slot {
-  padding: 7px 8px;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
   font-size: 11px;
   font-weight: 700;
   text-align: center;
@@ -295,7 +319,7 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
 }
 
 .table__slot-more {
-  padding: 2px 4px;
+  margin: 0 10px 10px;
   font-size: 11px;
   font-weight: 700;
   text-align: center;
