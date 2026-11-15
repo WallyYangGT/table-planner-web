@@ -103,6 +103,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   }
 }
 
+/* ---- PC 双列宾客列表（人多了单列看不全）：加宽左栏换取双列，桌区列数随剩余宽度自适应 ---- */
+@media (min-width: 1200px) {
+  .workspace {
+    grid-template-columns: 460px 1fr;
+  }
+}
+
+@media (min-width: 1500px) {
+  .workspace {
+    grid-template-columns: 520px 1fr;
+  }
+}
+
 /* ---- 打印视图（C5）：整页铺开，桌区全量输出 ---- */
 @media print {
   .app {

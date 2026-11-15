@@ -279,6 +279,34 @@ function onRemoved(): void {
   padding-right: 4px;
 }
 
+/* ---- PC（≥1200px）双列宾客列表：左栏加宽到 460px/520px（App.vue），
+     列表改两列网格；窄卡收紧内距/图标给姓名留空间，超长仍省略号+悬停全名 ---- */
+@media (min-width: 1200px) {
+  .guests__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .guests__list :deep(.guest) {
+    padding: 6px 7px;
+    gap: 6px;
+  }
+
+  .guests__list :deep(.guest__x) {
+    width: 32px;
+  }
+
+  .guests__list :deep(.guest__icon) {
+    width: 24px;
+    height: 24px;
+  }
+
+  .guests__list :deep(.guest__name) {
+    font-size: 14px;
+  }
+}
+
 .guests__empty {
   flex: 1;
   display: grid;
