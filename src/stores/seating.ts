@@ -1,10 +1,15 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import type { Guest, Multiplier, Settings, TableInfo } from '../types'
 
 export const TABLE_COUNT_MIN = 1
 export const TABLE_COUNT_MAX = 50
 export const SEATS_PER_TABLE_MIN = 1
 export const SEATS_PER_TABLE_MAX = 20
+export const GUEST_NAME_MAX = 30
+export const TABLE_NAME_MAX = 12
+
+const STORAGE_KEY = 'seating-chart:v1'
+const SCHEMA_VERSION = 1
 
 function uid(prefix: string): string {
   const rand =
@@ -15,12 +20,18 @@ function uid(prefix: string): string {
 }
 
 function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min
-  return Math.min(max, Math.max(min, Math.round(value)))
+  return Math.min(max, Math.max(min, value))
+}
+
+/** 非有限值（NaN/空串等）回退到 fallback 而不是最小值，防误减桌（终审 P2-3） */
+function sanitize(value: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? clamp(Math.round(n), min, max) : clamp(fallback, min, max)
 }
 
 /** 模块级单例：全部组件共享同一份状态 */
 const state = reactive({
+  schemaVersion: SCHEMA_VERSION,
   settings: { tableCount: 10, seatsPerTable: 10 } as Settings,
   tables: [] as TableInfo[],
   guests: [] as Guest[],
@@ -32,7 +43,7 @@ function defaultTableName(index: number): string {
 
 /**
  * 重建桌位到目标数量（桌数唯一真源，settings.tableCount 始终与其同步）：
- * - 已有桌按原 id/名字保留（M3 桌名编辑后不丢）
+ * - 已有桌按下标保留原 id/名字（S3 桌名编辑后不丢；当前不支持桌排序）
  * - 增桌追加默认名；减桌时把被移除桌上的宾客全部退回未安排，绝不静默丢弃
  */
 function rebuildTables(targetCount: number): void {
@@ -55,7 +66,8 @@ rebuildTables(state.settings.tableCount)
 
 /* ---- 查询 ---- */
 
-const settings = computed<Settings>(() => state.settings)
+/** 只读快照：组件不能直接改 settings，必须走 applySettings（终审 P2-2） */
+const settings = computed<Readonly<Settings>>(() => ({ ...state.settings }))
 const tables = computed<TableInfo[]>(() => state.tables)
 const guests = computed<Guest[]>(() => state.guests)
 
@@ -77,8 +89,15 @@ const unassignedHeadcount = computed(() => totalHeadcount.value - assignedHeadco
 
 const totalSeats = computed(() => state.tables.length * state.settings.seatsPerTable)
 
-/** 未安排宾客（左侧名单） */
-const unassignedGuests = computed(() => state.guests.filter((g) => g.tableId === null))
+/** 未安排宾客（左侧名单）：悬空 tableId 也视为未安排，保证宾客一定可见（终审 P2-4） */
+const unassignedGuests = computed(() =>
+  state.guests.filter((g) => !g.tableId || !tableIds.value.has(g.tableId)),
+)
+
+/** 已安排宾客（折叠区） */
+const assignedGuests = computed(() =>
+  state.guests.filter((g) => g.tableId && tableIds.value.has(g.tableId)),
+)
 
 /** 某桌当前人数（含倍数） */
 function tableHeadcount(tableId: string): number {
@@ -94,20 +113,66 @@ function guestsOf(tableId: string): Guest[] {
 
 /* ---- 操作 ---- */
 
-/** 统一的设置入口：clamp → 重建桌位 → 迁移被移除桌的宾客（M3 设置弹窗调用） */
+/** 统一的设置入口：净化输入 → 重建桌位 → 迁移被移除桌的宾客 */
 function applySettings(next: Partial<Pick<Settings, 'tableCount' | 'seatsPerTable'>>): void {
-  state.settings.seatsPerTable = clamp(
+  state.settings.seatsPerTable = sanitize(
     next.seatsPerTable ?? state.settings.seatsPerTable,
+    state.settings.seatsPerTable,
     SEATS_PER_TABLE_MIN,
     SEATS_PER_TABLE_MAX,
   )
   rebuildTables(
-    clamp(next.tableCount ?? state.settings.tableCount, TABLE_COUNT_MIN, TABLE_COUNT_MAX),
+    sanitize(next.tableCount ?? state.tables.length, state.tables.length, TABLE_COUNT_MIN, TABLE_COUNT_MAX),
   )
 }
 
+/** 宾客能否坐到某桌：同桌内移动直接放行；跨桌按 容量-当前人数-倍数 判断 */
+function canSeat(guestId: string, tableId: string): boolean {
+  const guest = state.guests.find((g) => g.id === guestId)
+  if (!guest || !tableIds.value.has(tableId)) return false
+  if (guest.tableId === tableId) return true
+  return tableHeadcount(tableId) + guest.multiplier <= state.settings.seatsPerTable
+}
+
+/**
+ * 把宾客移到某桌（tableId=null 退回名单）的指定位置。
+ * 语义：先从原位剔除，再插入目标桌"剔除后序列"的 index 位（缺省桌尾）。
+ * 容量校验不通过时不改动任何状态并返回 false。
+ */
+function moveGuest(guestId: string, tableId: string | null, index?: number): boolean {
+  const guest = state.guests.find((g) => g.id === guestId)
+  if (!guest) return false
+  if (tableId !== null && !canSeat(guestId, tableId)) return false
+
+  const fromTableId = guest.tableId
+  if (fromTableId) {
+    // 原桌剔除自身后重排
+    const rest = state.guests
+      .filter((g) => g.tableId === fromTableId && g.id !== guestId)
+      .sort((a, b) => a.order - b.order)
+    rest.forEach((g, i) => (g.order = i))
+  }
+
+  guest.tableId = tableId
+  if (tableId === null) {
+    guest.order = 0
+    return true
+  }
+
+  const seq = state.guests
+    .filter((g) => g.tableId === tableId && g.id !== guestId)
+    .sort((a, b) => a.order - b.order)
+  const pos =
+    index === undefined || !Number.isFinite(index)
+      ? seq.length
+      : clamp(Math.round(index), 0, seq.length)
+  seq.splice(pos, 0, guest)
+  seq.forEach((g, i) => (g.order = i))
+  return true
+}
+
 function addGuest(name: string): void {
-  const trimmed = name.trim()
+  const trimmed = name.trim().slice(0, GUEST_NAME_MAX)
   if (!trimmed) return
   state.guests.push({ id: uid('g'), name: trimmed, multiplier: 1, tableId: null, order: 0 })
 }
@@ -117,10 +182,12 @@ function removeGuest(id: string): void {
   if (index !== -1) state.guests.splice(index, 1)
 }
 
-function renameGuest(id: string, name: string): void {
-  const trimmed = name.trim()
+function renameGuest(id: string, name: string): boolean {
+  const trimmed = name.trim().slice(0, GUEST_NAME_MAX)
   const guest = state.guests.find((g) => g.id === id)
-  if (guest && trimmed) guest.name = trimmed
+  if (!guest || !trimmed) return false
+  guest.name = trimmed
+  return true
 }
 
 /** ×1 → ×2 → ×3 → ×1 */
@@ -128,6 +195,149 @@ function cycleMultiplier(id: string): void {
   const guest = state.guests.find((g) => g.id === id)
   if (guest) guest.multiplier = ((guest.multiplier % 3) + 1) as Multiplier
 }
+
+/** 桌名编辑（S3）：trim + 截断，空名拒绝 */
+function renameTable(id: string, name: string): boolean {
+  const trimmed = name.trim().slice(0, TABLE_NAME_MAX)
+  const table = state.tables.find((t) => t.id === id)
+  if (!table || !trimmed) return false
+  table.name = trimmed
+  return true
+}
+
+/* ---- 持久化（M9/M11）：localStorage 自动保存 + 存档校验/恢复 ---- */
+
+interface ArchivePayload {
+  schemaVersion: number
+  savedAt?: string
+  settings: { tableCount: number; seatsPerTable: number }
+  tables: { id: string; name: string }[]
+  guests: { id: string; name: string; multiplier: number; tableId: string | null; order: number }[]
+}
+
+export type ValidateResult = { ok: true; summary: string } | { ok: false; error: string }
+
+/** 结构性校验（整体拒绝）；值域问题留到 applyArchive 里宽松规范化 */
+function validateArchive(raw: unknown): ValidateResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: '文件内容不是有效的存档（JSON 对象）' }
+  }
+  const p = raw as Partial<ArchivePayload>
+  if (p.schemaVersion !== SCHEMA_VERSION) {
+    return {
+      ok: false,
+      error: `存档版本不兼容（期望 ${SCHEMA_VERSION}，实际 ${String(p.schemaVersion)}）`,
+    }
+  }
+  if (
+    !p.settings ||
+    typeof p.settings !== 'object' ||
+    !Number.isFinite(Number((p.settings as ArchivePayload['settings'])?.tableCount)) ||
+    !Number.isFinite(Number((p.settings as ArchivePayload['settings'])?.seatsPerTable))
+  ) {
+    return { ok: false, error: '存档缺少有效的 settings（桌数/每桌人数）' }
+  }
+  if (!Array.isArray(p.tables) || !Array.isArray(p.guests)) {
+    return { ok: false, error: '存档缺少 tables/guests 数据' }
+  }
+  const headcount = p.guests.reduce((sum, g) => sum + (Number(g?.multiplier) || 1), 0)
+  const savedAt = typeof p.savedAt === 'string' ? ` · 保存于 ${p.savedAt.slice(0, 10)}` : ''
+  return {
+    ok: true,
+    summary: `${p.tables.length} 桌 · ${p.guests.length} 位宾客（约 ${headcount} 人）${savedAt}`,
+  }
+}
+
+/**
+ * 应用存档（假定已通过 validateArchive）：宽松规范化值域——
+ * multiplier 钳到 1–3、悬空 tableId 置 null、order 非法置 0、重复 id 重新生成。
+ */
+function applyArchive(raw: unknown): void {
+  const p = raw as ArchivePayload
+
+  const seenTableIds = new Set<string>()
+  const tables: TableInfo[] = []
+  for (const t of p.tables) {
+    if (!t || typeof t !== 'object') continue
+    let id = typeof t.id === 'string' && t.id ? t.id : uid('t')
+    if (seenTableIds.has(id)) id = uid('t')
+    seenTableIds.add(id)
+    const name = (typeof t.name === 'string' && t.name.trim()) || defaultTableName(tables.length)
+    tables.push({ id, name: name.slice(0, TABLE_NAME_MAX) })
+  }
+  if (tables.length === 0) tables.push({ id: uid('t'), name: defaultTableName(0) })
+
+  const seenGuestIds = new Set<string>()
+  const guests: Guest[] = []
+  for (const g of p.guests) {
+    if (!g || typeof g !== 'object') continue
+    let id = typeof g.id === 'string' && g.id ? g.id : uid('g')
+    if (seenGuestIds.has(id)) id = uid('g')
+    seenGuestIds.add(id)
+    const name = (typeof g.name === 'string' && g.name.trim()) || '未命名'
+    const multiplier = (clamp(Math.round(Number(g.multiplier)) || 1, 1, 3) || 1) as Multiplier
+    const tableId =
+      typeof g.tableId === 'string' && seenTableIds.has(g.tableId) ? g.tableId : null
+    const order = Number.isFinite(Number(g.order)) ? Math.max(0, Math.round(Number(g.order))) : 0
+    guests.push({ id, name: name.slice(0, GUEST_NAME_MAX), multiplier, tableId, order })
+  }
+
+  // 整体替换（减桌迁移语义由 rebuildTables 统一保证）
+  state.guests = guests
+  state.tables = []
+  state.settings.seatsPerTable = sanitize(
+    p.settings.seatsPerTable,
+    state.settings.seatsPerTable,
+    SEATS_PER_TABLE_MIN,
+    SEATS_PER_TABLE_MAX,
+  )
+  for (const t of tables) state.tables.push(t)
+  state.settings.tableCount = state.tables.length
+}
+
+function serialize(): string {
+  return JSON.stringify({
+    schemaVersion: SCHEMA_VERSION,
+    savedAt: new Date().toISOString(),
+    settings: { ...state.settings },
+    tables: state.tables.map((t) => ({ ...t })),
+    guests: state.guests.map((g) => ({ ...g })),
+  })
+}
+
+function saveNow(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, serialize())
+  } catch {
+    // 隐私模式等场景可能禁写：静默降级为仅内存
+  }
+}
+
+/** 启动时恢复；无存档或校验失败返回 false */
+function loadFromStorage(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return false
+    const parsed: unknown = JSON.parse(raw)
+    if (!validateArchive(parsed).ok) return false
+    applyArchive(parsed)
+    return true
+  } catch {
+    return false
+  }
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  state,
+  () => {
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(saveNow, 250)
+  },
+  { deep: true },
+)
+
+loadFromStorage()
 
 export const seatingStore = {
   settings,
@@ -138,11 +348,18 @@ export const seatingStore = {
   unassignedHeadcount,
   totalSeats,
   unassignedGuests,
+  assignedGuests,
   tableHeadcount,
   guestsOf,
   applySettings,
+  canSeat,
+  moveGuest,
   addGuest,
   removeGuest,
   renameGuest,
+  renameTable,
   cycleMultiplier,
+  serialize,
+  validateArchive,
+  applyArchive,
 }
