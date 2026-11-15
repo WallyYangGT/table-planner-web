@@ -36,4 +36,17 @@ const { tables, settings } = seatingStore
   gap: 14px;
   align-items: start;
 }
+
+/* ---- 打印视图（C5）：桌区全量输出，固定三列便于 A4 排版 ---- */
+@media print {
+  .board {
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .board__grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+}
 </style>

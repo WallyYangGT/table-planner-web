@@ -2,17 +2,43 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { GUEST_NAME_MAX, seatingStore } from '../stores/seating'
 import { drag } from '../composables/useDrag'
+import { showToast } from '../composables/useToast'
 import GuestCard from './GuestCard.vue'
 
-const { addGuest, unassignedGuests, assignedGuests, assignedHeadcount, guests } = seatingStore
+const { addGuest, unassignedGuests, assignedGuests, assignedHeadcount, guests, autoBalance } =
+  seatingStore
 
 const draftName = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
 
 function submitDraft(): void {
+  // 空名反馈（M5）：回车/点击时给出提示而不是静默忽略
+  if (!draftName.value.trim()) {
+    showToast('请先输入宾客姓名', 'warn')
+    inputEl.value?.focus()
+    return
+  }
   addGuest(draftName.value)
   draftName.value = ''
   nextTick(() => inputEl.value?.focus())
+}
+
+/** 一键自动均分（C1）：大家庭优先、找剩余容量最大的桌 */
+function onAutoBalance(): void {
+  const r = autoBalance()
+  if (r.placedGuests === 0) {
+    showToast(
+      r.leftoverGuests > 0 ? '剩余座位不足，无法安排更多宾客' : '没有待安排的宾客',
+      'warn',
+    )
+    return
+  }
+  showToast(
+    r.leftoverGuests > 0
+      ? `已分桌 ${r.placedGuests} 位（${r.placedHeads} 人）；剩 ${r.leftoverGuests} 位（${r.leftoverHeads} 人）座位不足`
+      : `已自动分桌 ${r.placedGuests} 位（${r.placedHeads} 人）`,
+    r.leftoverGuests > 0 ? 'warn' : 'info',
+  )
 }
 
 /* ---- 搜索过滤（S2） ---- */
@@ -63,6 +89,18 @@ function onRemoved(): void {
       <button class="btn btn--primary" type="submit">添加</button>
     </form>
     <p class="guests__hint">点击 × 切换一家几口；拖动宾客到右侧桌位，或用宾客卡的 ⇄ 移桌</p>
+
+    <div class="guests__actions">
+      <button
+        class="btn btn--primary guests__auto"
+        type="button"
+        :disabled="unassignedGuests.length === 0"
+        title="把未安排宾客按剩余容量自动均分到各桌"
+        @click="onAutoBalance"
+      >
+        ⚡ 一键分桌
+      </button>
+    </div>
 
     <div class="guests__toolbar">
       <input
@@ -177,6 +215,28 @@ function onRemoved(): void {
   font-weight: 700;
   letter-spacing: 0.5px;
   color: var(--brown);
+}
+
+/* ---- 一键分桌（C1） ---- */
+.guests__actions {
+  margin-bottom: 10px;
+}
+
+.guests__auto {
+  width: 100%;
+}
+
+.guests__auto:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ---- 打印视图（C5）：左栏不参与打印 ---- */
+@media print {
+  .guests {
+    display: none !important;
+  }
 }
 
 .guests__toolbar {

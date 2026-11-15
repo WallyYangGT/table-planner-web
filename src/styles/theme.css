@@ -202,6 +202,43 @@ body.is-dragging {
   position: relative;
 }
 
+/* 撤销/重做（C2）：方形小图标按钮 */
+.header-actions__icon {
+  min-width: 38px;
+  padding: 7px 8px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.header-actions__icon:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.header-actions__icon:disabled:hover {
+  background: var(--cream);
+}
+
+/* ---- 打印视图（C5）：全局隐藏交互层，正文白底 ---- */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  body {
+    background: #fff none;
+  }
+
+  .header-actions,
+  .toast,
+  .drag-ghost,
+  .modal-mask,
+  .archive-menu {
+    display: none !important;
+  }
+}
+
 .header__warn {
   padding: 6px 12px;
   font-size: 13px;

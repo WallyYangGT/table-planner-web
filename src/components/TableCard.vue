@@ -296,4 +296,21 @@ const emptySlots = computed(() => Math.min(emptyCount.value, 4))
   border: 2px dashed var(--sand);
   border-radius: var(--radius);
 }
+
+/* ---- 打印视图（C5）：去阴影/悬停，整卡不跨页；隐藏桌内操作按钮 ---- */
+@media print {
+  .table {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .table:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .guest__icon {
+    display: none !important;
+  }
+}
 </style>

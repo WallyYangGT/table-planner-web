@@ -1,9 +1,38 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import TotalHeader from './components/TotalHeader.vue'
 import GuestPanel from './components/GuestPanel.vue'
 import TableBoard from './components/TableBoard.vue'
 import { drag } from './composables/useDrag'
 import { toast } from './composables/useToast'
+import { seatingStore } from './stores/seating'
+
+/** 撤销/重做快捷键（C2）：输入控件内不拦截；弹窗打开时不作用于背景数据 */
+function onKeydown(e: KeyboardEvent): void {
+  if (e.isComposing || e.keyCode === 229) return
+  if (!(e.ctrlKey || e.metaKey)) return
+  const key = e.key.toLowerCase()
+  const isUndo = key === 'z' && !e.shiftKey
+  const isRedo = (key === 'z' && e.shiftKey) || key === 'y'
+  if (!isUndo && !isRedo) return
+  const target = e.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
+  if (target?.closest?.('.modal-mask')) return
+  e.preventDefault()
+  if (isUndo) seatingStore.undo()
+  else seatingStore.redo()
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
@@ -69,6 +98,20 @@ import { toast } from './composables/useToast'
 
   .workspace {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---- 打印视图（C5）：整页铺开，桌区全量输出 ---- */
+@media print {
+  .app {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .workspace {
+    display: block;
+    padding: 0;
+    gap: 0;
   }
 }
 </style>
