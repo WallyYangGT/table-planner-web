@@ -25,21 +25,22 @@ function startEdit(): void {
   nextTick(() => inputEl.value?.select())
 }
 
-function endEdit(): void {
+function endEdit(restoreFocus = false): void {
   editing.value = false
-  nextTick(() => renameBtnEl.value?.focus())
+  // 仅键盘提交/取消时回收焦点；blur 路径（如点击其他输入框）不抢焦点
+  if (restoreFocus) nextTick(() => renameBtnEl.value?.focus())
 }
 
-function commitEdit(): void {
+function commitEdit(restoreFocus = false): void {
   if (!editing.value) return
   const trimmed = draft.value.trim()
   // 空名视为取消，保留原名
   if (trimmed) renameGuest(props.guest.id, trimmed)
-  endEdit()
+  endEdit(restoreFocus)
 }
 
 function cancelEdit(): void {
-  endEdit()
+  endEdit(true)
 }
 
 /** 兼容中文输入法：选词过程中的回车/Esc 不触发提交或取消 */
@@ -47,7 +48,7 @@ function onEditKeydown(e: KeyboardEvent): void {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter') {
     e.preventDefault()
-    commitEdit()
+    commitEdit(true)
   } else if (e.key === 'Escape') {
     e.preventDefault()
     cancelEdit()
@@ -91,7 +92,7 @@ function onDeleteBlur(): void {
       maxlength="30"
       aria-label="修改姓名"
       @keydown="onEditKeydown"
-      @blur="commitEdit"
+      @blur="commitEdit(false)"
     />
     <span v-else class="guest__name">{{ guest.name }}</span>
 
