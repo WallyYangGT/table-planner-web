@@ -1,10 +1,16 @@
 <script setup lang="ts">
-// M1 脚手架占位：三段式布局在「feat(tables)」提交中接入
+import TotalHeader from './components/TotalHeader.vue'
+import GuestPanel from './components/GuestPanel.vue'
+import TableBoard from './components/TableBoard.vue'
 </script>
 
 <template>
   <div class="app">
-    <h1 class="app__wip">坐次排序表 · 搭建中…</h1>
+    <TotalHeader />
+    <main class="workspace">
+      <GuestPanel class="workspace__left" />
+      <TableBoard class="workspace__right" />
+    </main>
   </div>
 </template>
 
@@ -12,14 +18,28 @@
 .app {
   height: 100vh;
   height: 100dvh;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.app__wip {
-  font-size: 28px;
-  font-weight: 900;
-  letter-spacing: 4px;
-  color: var(--brown);
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 16px;
+  padding: 16px;
+}
+
+@media (max-width: 860px) {
+  .app {
+    height: auto;
+    overflow: visible;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import { seatingStore } from '../stores/seating'
+import TableCard from './TableCard.vue'
+
+const { tables, settings } = seatingStore
+</script>
+
+<template>
+  <section class="board">
+    <p class="board__summary">共 {{ tables.length }} 桌 · 每桌 {{ settings.seatsPerTable }} 人</p>
+    <div class="board__grid">
+      <TableCard v-for="table in tables" :key="table.id" :table="table" />
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.board {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.board__summary {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--brown);
+}
+
+.board__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+</style>
