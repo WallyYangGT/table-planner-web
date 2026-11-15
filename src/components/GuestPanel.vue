@@ -4,8 +4,7 @@ import { GUEST_NAME_MAX, seatingStore } from '../stores/seating'
 import { drag } from '../composables/useDrag'
 import GuestCard from './GuestCard.vue'
 
-const { addGuest, unassignedGuests, assignedGuests, assignedHeadcount, guests, tables } =
-  seatingStore
+const { addGuest, unassignedGuests, assignedGuests, assignedHeadcount, guests } = seatingStore
 
 const draftName = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
@@ -29,11 +28,6 @@ const filteredAssigned = computed(() => assignedGuests.value.filter((g) => match
 const assignedOpen = ref(false)
 const assignedCount = computed(() => assignedGuests.value.length)
 const poolHovered = computed(() => drag.active && drag.target?.kind === 'pool')
-
-function tableName(id: string | null): string {
-  if (!id) return ''
-  return tables.value.find((t) => t.id === id)?.name ?? ''
-}
 
 /** 删除后焦点回到添加输入框（终审认可的方案） */
 function onRemoved(): void {
@@ -119,7 +113,6 @@ function onRemoved(): void {
       <ul v-show="assignedOpen && filteredAssigned.length > 0" class="guests__assigned-list">
         <li v-for="guest in filteredAssigned" :key="guest.id" class="guests__assigned-item">
           <GuestCard :guest="guest" @removed="onRemoved" />
-          <span class="guests__assigned-table">坐席：{{ tableName(guest.tableId) }}</span>
         </li>
       </ul>
     </section>
@@ -285,12 +278,5 @@ function onRemoved(): void {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.guests__assigned-table {
-  padding-left: 2px;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--brown);
 }
 </style>

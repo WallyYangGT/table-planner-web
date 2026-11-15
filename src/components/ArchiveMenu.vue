@@ -10,8 +10,10 @@ const emit = defineEmits<{ close: [] }>()
 const menuEl = ref<HTMLElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const cancelBtnEl = ref<HTMLButtonElement | null>(null)
+const clearCancelBtnEl = ref<HTMLButtonElement | null>(null)
 
 const pendingImport = ref<{ payload: unknown; summary: string } | null>(null)
+const confirmClear = ref(false)
 
 watch(
   () => props.open,
@@ -24,12 +26,13 @@ watch(
       document.removeEventListener('pointerdown', onDocPointerDown, true)
       window.removeEventListener('keydown', onKeydown)
       pendingImport.value = null
+      confirmClear.value = false
     }
   },
 )
 
 function onDocPointerDown(ev: PointerEvent): void {
-  if (pendingImport.value) return // 确认弹窗打开时交给弹窗自己处理
+  if (pendingImport.value || confirmClear.value) return // 确认弹窗打开时交给弹窗自己处理
   const t = ev.target as Node
   if (menuEl.value?.contains(t)) return
   if ((ev.target as HTMLElement)?.closest?.('.archive-menu-trigger')) return
@@ -40,7 +43,9 @@ function onKeydown(e: KeyboardEvent): void {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key !== 'Escape') return
   e.preventDefault()
-  if (pendingImport.value) {
+  if (confirmClear.value) {
+    confirmClear.value = false
+  } else if (pendingImport.value) {
     pendingImport.value = null
   } else {
     emit('close')
@@ -64,6 +69,7 @@ async function onFileChange(e: Event): Promise<void> {
   if (!file) return
   try {
     const payload = await readArchiveFile(file)
+    if (!props.open) return // 等待读取期间菜单已被关闭，丢弃结果
     const result = seatingStore.validateArchive(payload)
     if (!result.ok) {
       showToast(result.error, 'warn')
@@ -73,6 +79,7 @@ async function onFileChange(e: Event): Promise<void> {
     pendingImport.value = { payload, summary: result.summary }
     nextTick(() => cancelBtnEl.value?.focus())
   } catch {
+    if (!props.open) return
     showToast('文件解析失败：不是有效的 JSON', 'warn')
     emit('close')
   }
@@ -88,7 +95,24 @@ function confirmApply(): void {
 
 function cancelImport(): void {
   pendingImport.value = null
+  nextTick(() => menuEl.value?.querySelector<HTMLButtonElement>('button')?.focus())
+}
+
+function onClearAllClick(): void {
+  confirmClear.value = true
+  nextTick(() => clearCancelBtnEl.value?.focus())
+}
+
+function doClear(): void {
+  seatingStore.resetAll()
+  confirmClear.value = false
   emit('close')
+  showToast('已清空全部数据', 'warn')
+}
+
+function cancelClear(): void {
+  confirmClear.value = false
+  nextTick(() => menuEl.value?.querySelector<HTMLButtonElement>('button')?.focus())
 }
 
 onBeforeUnmount(() => {
@@ -98,12 +122,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="open" ref="menuEl" class="archive-menu" role="menu">
+  <div v-if="open" ref="menuEl" class="archive-menu" role="menu" aria-label="存档操作">
     <button class="archive-menu__item" role="menuitem" @click="onExport">
       ⬇ 导出存档（JSON）
     </button>
     <button class="archive-menu__item" role="menuitem" @click="onImportClick">
       📂 导入存档…
+    </button>
+    <button
+      class="archive-menu__item archive-menu__item--danger"
+      role="menuitem"
+      @click="onClearAllClick"
+    >
+      🗑 清空全部数据
     </button>
     <input
       ref="fileEl"
@@ -117,7 +148,7 @@ onBeforeUnmount(() => {
   </div>
 
   <Teleport to="body">
-    <div v-if="pendingImport" class="modal-mask" @pointerdown.self="cancelImport">
+    <div v-if="open && pendingImport" class="modal-mask" @pointerdown.self="cancelImport">
       <div class="modal" role="alertdialog" aria-modal="true" aria-label="确认导入存档">
         <header class="modal__head">
           <h2 class="modal__title">确认导入存档？</h2>
@@ -131,6 +162,24 @@ onBeforeUnmount(() => {
         <footer class="modal__foot">
           <button ref="cancelBtnEl" class="btn" type="button" @click="cancelImport">取消</button>
           <button class="btn btn--primary" type="button" @click="confirmApply">确认导入</button>
+        </footer>
+      </div>
+    </div>
+
+    <div v-if="open && confirmClear" class="modal-mask" @pointerdown.self="cancelClear">
+      <div class="modal" role="alertdialog" aria-modal="true" aria-label="确认清空全部数据">
+        <header class="modal__head">
+          <h2 class="modal__title">确认清空全部数据？</h2>
+        </header>
+        <div class="modal__body">
+          <p class="modal__text">将删除全部宾客与桌位数据，恢复为默认 10 桌 × 10 人。</p>
+          <p class="modal__warn-text">此操作不可撤销。建议先「导出存档」备份数据。</p>
+        </div>
+        <footer class="modal__foot">
+          <button ref="clearCancelBtnEl" class="btn" type="button" @click="cancelClear">
+            取消
+          </button>
+          <button class="btn btn--primary" type="button" @click="doClear">确认清空</button>
         </footer>
       </div>
     </div>

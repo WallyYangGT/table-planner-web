@@ -70,32 +70,50 @@ function sanitizeDraft(field: 'tableCount' | 'seatsPerTable'): void {
   draft[field] = clamp(Math.round(n), min, max)
 }
 
-/** 应用后将被退回名单的宾客人数（模拟减桌迁移，绝不静默丢数据） */
-const shrinkHeadcount = computed(() => {
-  if (draft.tableCount >= tables.value.length) return 0
-  const removedIds = new Set(tables.value.slice(draft.tableCount).map((t) => t.id))
-  return guests.value.reduce(
-    (sum, g) => (g.tableId && removedIds.has(g.tableId) ? sum + g.multiplier : sum),
-    0,
-  )
+/** 预览与应用使用同一套净化后的草稿值，保证"所见即所应用" */
+const effTableCount = computed(() => {
+  const raw = draft.tableCount as number | string | null
+  if (raw === '' || raw === null || !Number.isFinite(Number(raw))) return tables.value.length
+  return clamp(Math.round(Number(raw)), TABLE_COUNT_MIN, TABLE_COUNT_MAX)
+})
+
+const effSeats = computed(() => {
+  const raw = draft.seatsPerTable as number | string | null
+  if (raw === '' || raw === null || !Number.isFinite(Number(raw))) return settings.value.seatsPerTable
+  return clamp(Math.round(Number(raw)), SEATS_PER_TABLE_MIN, SEATS_PER_TABLE_MAX)
+})
+
+/** 应用后将被退回名单的宾客（模拟减桌迁移，绝不静默丢数据） */
+const shrinkInfo = computed(() => {
+  if (effTableCount.value >= tables.value.length) return { count: 0, heads: 0 }
+  const removedIds = new Set(tables.value.slice(effTableCount.value).map((t) => t.id))
+  let count = 0
+  let heads = 0
+  for (const g of guests.value) {
+    if (g.tableId && removedIds.has(g.tableId)) {
+      count++
+      heads += g.multiplier
+    }
+  }
+  return { count, heads }
 })
 
 /** 应用后将会超员的桌数（保留现状并标红，不自动移出） */
 const overflowTables = computed(() => {
   let count = 0
-  for (const t of tables.value.slice(0, draft.tableCount)) {
-    if (tableHeadcount(t.id) > draft.seatsPerTable) count++
+  for (const t of tables.value.slice(0, effTableCount.value)) {
+    if (tableHeadcount(t.id) > effSeats.value) count++
   }
   return count
 })
 
-const previewSeats = computed(() => draft.tableCount * draft.seatsPerTable)
+const previewSeats = computed(() => effTableCount.value * effSeats.value)
 const seatsShortage = computed(() => previewSeats.value < totalHeadcount.value)
 
 function apply(): void {
-  const shrink = shrinkHeadcount.value
-  applySettings({ tableCount: draft.tableCount, seatsPerTable: draft.seatsPerTable })
-  if (shrink > 0) showToast(`设置已应用，${shrink} 位宾客退回名单`, 'warn')
+  const { count, heads } = shrinkInfo.value
+  applySettings({ tableCount: effTableCount.value, seatsPerTable: effSeats.value })
+  if (count > 0) showToast(`设置已应用，${count} 位宾客（${heads} 人）退回名单`, 'warn')
   else showToast('设置已应用')
   emit('close')
 }
@@ -190,8 +208,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <li v-if="seatsShortage" class="modal__preview-warn">
               ⚠ 总座位少于总人数，请增加桌数或每桌人数
             </li>
-            <li v-if="shrinkHeadcount > 0" class="modal__preview-warn">
-              应用后 {{ shrinkHeadcount }} 位宾客将退回名单（不会丢失）
+            <li v-if="shrinkInfo.count > 0" class="modal__preview-warn">
+              应用后 {{ shrinkInfo.count }} 位宾客（{{ shrinkInfo.heads }} 人）将退回名单（不会丢失）
             </li>
             <li v-if="overflowTables > 0" class="modal__preview-warn">
               {{ overflowTables }} 桌将超员（保留现状并标红，不会自动移出宾客）

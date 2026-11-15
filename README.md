@@ -2,7 +2,7 @@
 
 宴会座次排布小工具：左侧宾客名单（×1/×2/×3 代表一家几口），右侧拖拽分桌，实时人数统计，最终可导出 CSV 座次表。纯前端，数据保存在浏览器本地。
 
-技术栈：Vite · Vue 3 · TypeScript · SortableJS（vuedraggable.next，M2 引入）
+技术栈：Vite · Vue 3 · TypeScript · 自研指针拖拽（Pointer Events，见项目书 §2）
 
 ## 环境
 

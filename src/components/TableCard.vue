@@ -28,6 +28,7 @@ const isShaking = computed(() => drag.shakeTableId === props.table.id)
 const editingName = ref(false)
 const nameDraft = ref('')
 const nameInputEl = ref<HTMLInputElement | null>(null)
+const nameBtnEl = ref<HTMLButtonElement | null>(null)
 
 function startNameEdit(): void {
   nameDraft.value = props.table.name
@@ -35,21 +36,27 @@ function startNameEdit(): void {
   nextTick(() => nameInputEl.value?.select())
 }
 
+function endNameEdit(restoreFocus = false): void {
+  editingName.value = false
+  // 仅键盘提交/取消时回收焦点；blur 路径不抢焦点
+  if (restoreFocus) nextTick(() => nameBtnEl.value?.focus())
+}
+
 /** 空名拒绝，保留原名；Esc 取消 */
-function commitName(): void {
+function commitName(restoreFocus = false): void {
   if (!editingName.value) return
   seatingStore.renameTable(props.table.id, nameDraft.value)
-  editingName.value = false
+  endNameEdit(restoreFocus)
 }
 
 function onNameKeydown(e: KeyboardEvent): void {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter') {
     e.preventDefault()
-    commitName()
+    commitName(true)
   } else if (e.key === 'Escape') {
     e.preventDefault()
-    editingName.value = false
+    endNameEdit(true)
   }
 }
 
@@ -72,7 +79,7 @@ const emptySlots = computed(() => Math.min(emptyCount.value, 4))
   >
     <header class="table__head">
       <h3 v-if="!editingName" class="table__name">
-        <button class="table__name-btn" title="点击修改桌名" @click="startNameEdit">
+        <button ref="nameBtnEl" class="table__name-btn" title="点击修改桌名" @click="startNameEdit">
           {{ table.name }}
         </button>
       </h3>
@@ -85,7 +92,7 @@ const emptySlots = computed(() => Math.min(emptyCount.value, 4))
         :maxlength="TABLE_NAME_MAX"
         aria-label="修改桌名"
         @keydown="onNameKeydown"
-        @blur="commitName"
+        @blur="commitName(false)"
       />
       <span
         class="table__count"

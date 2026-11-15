@@ -23,8 +23,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-/** 非有限值（NaN/空串等）回退到 fallback 而不是最小值，防误减桌（终审 P2-3） */
+/** 非法值（null/空串/空白串/非有限数）回退到 fallback 而不是最小值，防误减桌（终审 P2-3/P2-5） */
 function sanitize(value: unknown, fallback: number, min: number, max: number): number {
+  if (value === null || value === undefined || value === '') return clamp(fallback, min, max)
+  if (typeof value === 'string' && value.trim() === '') return clamp(fallback, min, max)
   const n = typeof value === 'number' ? value : Number(value)
   return Number.isFinite(n) ? clamp(Math.round(n), min, max) : clamp(fallback, min, max)
 }
@@ -179,7 +181,18 @@ function addGuest(name: string): void {
 
 function removeGuest(id: string): void {
   const index = state.guests.findIndex((g) => g.id === id)
-  if (index !== -1) state.guests.splice(index, 1)
+  if (index === -1) return
+  const tableId = state.guests[index].tableId
+  state.guests.splice(index, 1)
+  if (tableId) renumberTable(tableId)
+}
+
+/** 把某桌宾客的 order 压缩为 0..n-1（M4 CSV 与排序依赖连续 order） */
+function renumberTable(tableId: string): void {
+  state.guests
+    .filter((g) => g.tableId === tableId)
+    .sort((a, b) => a.order - b.order)
+    .forEach((g, i) => (g.order = i))
 }
 
 function renameGuest(id: string, name: string): boolean {
@@ -217,7 +230,7 @@ interface ArchivePayload {
 
 export type ValidateResult = { ok: true; summary: string } | { ok: false; error: string }
 
-/** 结构性校验（整体拒绝）；值域问题留到 applyArchive 里宽松规范化 */
+/** 结构性校验（整体拒绝，含条目级）；值域问题留到 applyArchive 里宽松规范化 */
 function validateArchive(raw: unknown): ValidateResult {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: '文件内容不是有效的存档（JSON 对象）' }
@@ -229,57 +242,97 @@ function validateArchive(raw: unknown): ValidateResult {
       error: `存档版本不兼容（期望 ${SCHEMA_VERSION}，实际 ${String(p.schemaVersion)}）`,
     }
   }
-  if (
-    !p.settings ||
-    typeof p.settings !== 'object' ||
-    !Number.isFinite(Number((p.settings as ArchivePayload['settings'])?.tableCount)) ||
-    !Number.isFinite(Number((p.settings as ArchivePayload['settings'])?.seatsPerTable))
-  ) {
-    return { ok: false, error: '存档缺少有效的 settings（桌数/每桌人数）' }
+  const settings = p.settings as ArchivePayload['settings'] | undefined
+  const settingsValid =
+    !!settings &&
+    typeof settings === 'object' &&
+    typeof settings.tableCount === 'number' &&
+    typeof settings.seatsPerTable === 'number' &&
+    Number.isFinite(settings.tableCount) &&
+    Number.isFinite(settings.seatsPerTable) &&
+    settings.tableCount >= TABLE_COUNT_MIN &&
+    settings.tableCount <= TABLE_COUNT_MAX &&
+    settings.seatsPerTable >= SEATS_PER_TABLE_MIN &&
+    settings.seatsPerTable <= SEATS_PER_TABLE_MAX
+  if (!settingsValid) {
+    return {
+      ok: false,
+      error: `存档 settings 无效（桌数需为 ${TABLE_COUNT_MIN}–${TABLE_COUNT_MAX}，每桌人数需为 ${SEATS_PER_TABLE_MIN}–${SEATS_PER_TABLE_MAX} 的数字）`,
+    }
   }
   if (!Array.isArray(p.tables) || !Array.isArray(p.guests)) {
     return { ok: false, error: '存档缺少 tables/guests 数据' }
   }
+  // 条目级结构校验：畸形条目整体拒绝，杜绝"摘要虚高、导入静默丢条"
+  for (let i = 0; i < p.tables.length; i++) {
+    const t = p.tables[i]
+    if (!t || typeof t !== 'object' || Array.isArray(t)) {
+      return { ok: false, error: `存档第 ${i + 1} 个桌位条目格式无效` }
+    }
+  }
+  for (let i = 0; i < p.guests.length; i++) {
+    const g = p.guests[i]
+    if (!g || typeof g !== 'object' || Array.isArray(g)) {
+      return { ok: false, error: `存档第 ${i + 1} 个宾客条目格式无效` }
+    }
+  }
   const headcount = p.guests.reduce((sum, g) => sum + (Number(g?.multiplier) || 1), 0)
   const savedAt = typeof p.savedAt === 'string' ? ` · 保存于 ${p.savedAt.slice(0, 10)}` : ''
+  const tableNote =
+    p.tables.length > TABLE_COUNT_MAX ? ` · 超出 ${TABLE_COUNT_MAX} 桌的部分将退回名单` : ''
   return {
     ok: true,
-    summary: `${p.tables.length} 桌 · ${p.guests.length} 位宾客（约 ${headcount} 人）${savedAt}`,
+    summary: `${p.tables.length} 桌 · ${p.guests.length} 位宾客（约 ${headcount} 人）${tableNote}${savedAt}`,
   }
 }
 
 /**
  * 应用存档（假定已通过 validateArchive）：宽松规范化值域——
- * multiplier 钳到 1–3、悬空 tableId 置 null、order 非法置 0、重复 id 重新生成。
+ * multiplier 钳到 1–3、悬空 tableId 置 null、order 非法置 0、重复 id 重新生成、
+ * 名称 trim + 截断、桌数超过上限的部分退回名单、导入后按桌压缩 order 为 0..n-1。
  */
 function applyArchive(raw: unknown): void {
   const p = raw as ArchivePayload
 
-  const seenTableIds = new Set<string>()
-  const tables: TableInfo[] = []
+  const allTables: TableInfo[] = []
   for (const t of p.tables) {
-    if (!t || typeof t !== 'object') continue
     let id = typeof t.id === 'string' && t.id ? t.id : uid('t')
-    if (seenTableIds.has(id)) id = uid('t')
-    seenTableIds.add(id)
-    const name = (typeof t.name === 'string' && t.name.trim()) || defaultTableName(tables.length)
-    tables.push({ id, name: name.slice(0, TABLE_NAME_MAX) })
+    if (allTables.some((x) => x.id === id)) id = uid('t')
+    const name =
+      typeof t.name === 'string' && t.name.trim()
+        ? t.name.trim().slice(0, TABLE_NAME_MAX)
+        : defaultTableName(allTables.length)
+    allTables.push({ id, name })
   }
-  if (tables.length === 0) tables.push({ id: uid('t'), name: defaultTableName(0) })
+  // 桌数上限：超出部分的宾客退回名单（tableId 校验只认保留的桌）
+  const keptTables = allTables.slice(0, TABLE_COUNT_MAX)
+  const seenTableIds = new Set(keptTables.map((t) => t.id))
+  const tables: TableInfo[] =
+    keptTables.length > 0 ? keptTables : [{ id: uid('t'), name: defaultTableName(0) }]
 
   const seenGuestIds = new Set<string>()
   const guests: Guest[] = []
   for (const g of p.guests) {
-    if (!g || typeof g !== 'object') continue
     let id = typeof g.id === 'string' && g.id ? g.id : uid('g')
     if (seenGuestIds.has(id)) id = uid('g')
     seenGuestIds.add(id)
-    const name = (typeof g.name === 'string' && g.name.trim()) || '未命名'
+    const name =
+      typeof g.name === 'string' && g.name.trim()
+        ? g.name.trim().slice(0, GUEST_NAME_MAX)
+        : '未命名'
     const multiplier = (clamp(Math.round(Number(g.multiplier)) || 1, 1, 3) || 1) as Multiplier
     const tableId =
       typeof g.tableId === 'string' && seenTableIds.has(g.tableId) ? g.tableId : null
     const order = Number.isFinite(Number(g.order)) ? Math.max(0, Math.round(Number(g.order))) : 0
-    guests.push({ id, name: name.slice(0, GUEST_NAME_MAX), multiplier, tableId, order })
+    guests.push({ id, name, multiplier, tableId, order })
+  }
+
+  // 按桌压缩 order 为 0..n-1
+  for (const t of tables) {
+    guests
+      .filter((g) => g.tableId === t.id)
+      .sort((a, b) => a.order - b.order)
+      .forEach((g, i) => (g.order = i))
   }
 
   // 整体替换（减桌迁移语义由 rebuildTables 统一保证）
@@ -293,6 +346,15 @@ function applyArchive(raw: unknown): void {
   )
   for (const t of tables) state.tables.push(t)
   state.settings.tableCount = state.tables.length
+}
+
+/** 一键清空全部数据（M9：带二次确认，见 ArchiveMenu） */
+function resetAll(): void {
+  state.guests = []
+  state.tables = []
+  state.settings.seatsPerTable = 10
+  rebuildTables(10)
+  saveNow()
 }
 
 function serialize(): string {
@@ -369,6 +431,7 @@ export const seatingStore = {
   renameGuest,
   renameTable,
   cycleMultiplier,
+  resetAll,
   serialize,
   validateArchive,
   applyArchive,

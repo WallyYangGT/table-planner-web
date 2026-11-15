@@ -146,7 +146,11 @@ function onDocPointerDown(ev: PointerEvent): void {
   closeMenu()
 }
 
-function onWinScrollOrResize(): void {
+function onWinScrollOrResize(ev: Event): void {
+  // 菜单自身内容滚动（overflow-y:auto）不应关闭菜单；target 非 Node 时直接关闭
+  if (ev.type === 'scroll' && ev.target instanceof Node && menuEl.value?.contains(ev.target)) {
+    return
+  }
   closeMenu()
 }
 
@@ -162,10 +166,23 @@ watch(menuOpen, (open) => {
   }
 })
 
-function pick(tableId: string | null): void {
+async function pick(tableId: string | null): Promise<void> {
   moveGuest(props.guest.id, tableId)
   closeMenu()
-  moveBtnEl.value?.focus()
+  // 移动后 GuestCard 卸载重建：等 Vue 更新完再聚焦新位置的移桌按钮
+  await nextTick()
+  document
+    .querySelector<HTMLButtonElement>(`[data-guest-id="${props.guest.id}"] .guest__move`)
+    ?.focus()
+}
+
+function onMoveBtnKeydown(e: KeyboardEvent): void {
+  // 焦点仍在触发器上时（如全部菜单项都不可用），Esc 也能关闭菜单
+  if (e.key === 'Escape' && menuOpen.value) {
+    e.preventDefault()
+    e.stopPropagation()
+    closeMenu()
+  }
 }
 
 function onMenuKeydown(e: KeyboardEvent): void {
@@ -199,6 +216,7 @@ const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.
     class="guest"
     :class="[`guest--${variant}`, { 'guest--dragging': isDragging }]"
     tabindex="-1"
+    :data-guest-id="guest.id"
     @pointerdown="onPointerDown"
   >
     <button
@@ -239,12 +257,13 @@ const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.
 
     <button
       ref="moveBtnEl"
-      class="guest__icon"
+      class="guest__icon guest__move"
       title="移动到其他桌"
       :aria-label="`移动 ${guest.name} 到其他桌`"
       :aria-expanded="menuOpen"
       aria-haspopup="menu"
       @click.stop="toggleMenu"
+      @keydown="onMoveBtnKeydown"
     >
       ⇄
     </button>
@@ -257,6 +276,7 @@ const isDragging = computed(() => drag.active && drag.guest?.id === props.guest.
         :class="{ 'guest__menu--above': menuPos.above }"
         :style="{ left: `${menuPos.left}px`, top: `${menuPos.top}px` }"
         role="menu"
+        :aria-label="`移动「${guest.name}」到其他桌`"
         @keydown="onMenuKeydown"
       >
         <p class="guest__menu-title">移动「{{ guest.name }}」到：</p>

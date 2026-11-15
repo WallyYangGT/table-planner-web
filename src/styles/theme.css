@@ -245,6 +245,23 @@ body.is-dragging {
   background: var(--mustard);
 }
 
+.archive-menu__item--danger {
+  color: var(--brick);
+  font-weight: 800;
+}
+
+.archive-menu__item--danger:hover {
+  background: var(--brick);
+  color: var(--cream);
+}
+
+/* 隐藏 type=search 的原生清除按钮，避免与自定义清除按钮重叠 */
+.guests__search::-webkit-search-cancel-button,
+.guests__search::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .archive-menu__file {
   position: absolute;
   width: 1px;
@@ -267,6 +284,8 @@ body.is-dragging {
 
 .modal {
   width: min(480px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   background: var(--cream);
   border: 3px solid var(--ink);
   border-radius: var(--radius);
@@ -405,6 +424,8 @@ body.is-dragging {
   left: 50%;
   bottom: 28px;
   z-index: 1100;
+  transform: translateX(-50%);
+  max-width: min(90vw, 480px);
   padding: 10px 18px;
   font-size: 14px;
   font-weight: 800;
@@ -412,6 +433,7 @@ body.is-dragging {
   background: var(--ink);
   border-radius: var(--radius);
   box-shadow: 4px 4px 0 rgba(59, 43, 32, 0.3);
+  pointer-events: none;
 }
 
 .toast--warn {
