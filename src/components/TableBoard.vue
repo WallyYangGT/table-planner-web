@@ -2,13 +2,17 @@
 import { seatingStore } from '../stores/seating'
 import TableCard from './TableCard.vue'
 
-const { tables, settings } = seatingStore
+const { tables, settings, customLimitCount } = seatingStore
 </script>
 
 <template>
   <section class="board" data-board>
     <h2 class="sr-only">桌位区</h2>
-    <p class="board__summary">共 {{ tables.length }} 桌 · 每桌 {{ settings.seatsPerTable }} 人 · 拖动宾客分桌</p>
+    <p class="board__summary">
+      共 {{ tables.length }} 桌 · 默认每桌 {{ settings.seatsPerTable }} 人{{
+        customLimitCount > 0 ? ` · ${customLimitCount} 桌独立上限` : ''
+      }} · 拖动宾客分桌
+    </p>
     <div class="board__grid">
       <TableCard v-for="table in tables" :key="table.id" :table="table" />
     </div>

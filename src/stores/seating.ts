@@ -14,7 +14,10 @@ export const TABLE_NAME_MAX = 12
 export const HISTORY_MAX = 50
 
 const STORAGE_KEY = 'seating-chart:v1'
-const SCHEMA_VERSION = 1
+/** v2（v1.1）：TableInfo 增加可选 seatLimit（C4 每桌独立上限）；v1 存档无该字段，导入时规范化为 null */
+const SCHEMA_VERSION = 2
+/** 支持导入的历史版本：1（无 seatLimit）→ 2 */
+const SUPPORTED_SCHEMA_VERSIONS = [1, 2]
 
 export type ValidateResult = { ok: true; summary: string } | { ok: false; error: string }
 export type LoadResult = 'loaded' | 'empty' | 'invalid'
@@ -87,7 +90,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
   function rebuildTables(targetCount: number): void {
     const next: TableInfo[] = []
     for (let i = 0; i < targetCount; i++) {
-      next.push(state.tables[i] ?? { id: uid('t'), name: defaultTableName(i) })
+      next.push(state.tables[i] ?? { id: uid('t'), name: defaultTableName(i), seatLimit: null })
     }
     const keptIds = new Set(next.map((t) => t.id))
     for (const guest of state.guests) {
@@ -125,7 +128,12 @@ export function createSeatingStore(options: StoreOptions = {}) {
 
   const unassignedHeadcount = computed(() => totalHeadcount.value - assignedHeadcount.value)
 
-  const totalSeats = computed(() => state.tables.length * state.settings.seatsPerTable)
+  const totalSeats = computed(() =>
+    state.tables.reduce(
+      (sum, t) => sum + (t.seatLimit ?? state.settings.seatsPerTable),
+      0,
+    ),
+  )
 
   /** 未安排宾客（左侧名单）：悬空 tableId 也视为未安排，保证宾客一定可见（终审 P2-4） */
   const unassignedGuests = computed(() =>
@@ -141,6 +149,15 @@ export function createSeatingStore(options: StoreOptions = {}) {
   function tableHeadcount(tableId: string): number {
     return state.guests.reduce((sum, g) => (g.tableId === tableId ? sum + g.multiplier : sum), 0)
   }
+
+  /** 桌位生效上限：独立设置优先，否则跟随全局（C4） */
+  function tableSeatLimit(tableId: string): number {
+    const t = state.tables.find((x) => x.id === tableId)
+    return t?.seatLimit ?? state.settings.seatsPerTable
+  }
+
+  /** 使用独立上限的桌数（设置弹窗/桌区摘要展示用） */
+  const customLimitCount = computed(() => state.tables.filter((t) => t.seatLimit !== null).length)
 
   /** 某桌宾客，按桌内排序 */
   function guestsOf(tableId: string): Guest[] {
@@ -236,12 +253,12 @@ export function createSeatingStore(options: StoreOptions = {}) {
     commitChanged(before)
   }
 
-  /** 宾客能否坐到某桌：同桌内移动直接放行；跨桌按 容量-当前人数-倍数 判断 */
+  /** 宾客能否坐到某桌：同桌内移动直接放行；跨桌按 该桌生效上限-当前人数-倍数 判断（C4） */
   function canSeat(guestId: string, tableId: string): boolean {
     const guest = state.guests.find((g) => g.id === guestId)
     if (!guest || !tableIds.value.has(tableId)) return false
     if (guest.tableId === tableId) return true
-    return tableHeadcount(tableId) + guest.multiplier <= state.settings.seatsPerTable
+    return tableHeadcount(tableId) + guest.multiplier <= tableSeatLimit(tableId)
   }
 
   /**
@@ -341,6 +358,30 @@ export function createSeatingStore(options: StoreOptions = {}) {
   }
 
   /**
+   * 为单桌设置独立上限（C4）：null 恢复跟随全局；数值钳位 1–20。
+   * 全局 seatsPerTable 调整不会清除独立上限（跟随全局的桌才受影响）。
+   * 上限调到低于现有人数时与全局收缩口径一致：保留现状标红，不自动移出宾客。
+   */
+  function setTableSeatLimit(tableId: string, limit: number | null): boolean {
+    const table = state.tables.find((t) => t.id === tableId)
+    if (!table) return false
+    const next =
+      limit === null
+        ? null
+        : sanitize(
+            limit,
+            table.seatLimit ?? state.settings.seatsPerTable,
+            SEATS_PER_TABLE_MIN,
+            SEATS_PER_TABLE_MAX,
+          )
+    if (table.seatLimit === next) return false
+    const before = takeSnapshot()
+    table.seatLimit = next
+    commitChanged(before)
+    return true
+  }
+
+  /**
    * 一键自动均分（C1）：未安排宾客按"剩余容量最大且装得下"贪心分桌，大家庭（×3）优先。
    * 座位不足时剩余宾客留在名单并计数返回，绝不丢人；整个过程只记一步撤销。
    */
@@ -365,7 +406,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
         let bestId: string | null = null
         let bestRemaining = -Infinity
         for (const t of state.tables) {
-          const remaining = state.settings.seatsPerTable - tableHeadcount(t.id)
+          const remaining = tableSeatLimit(t.id) - tableHeadcount(t.id)
           if (remaining >= g.multiplier && remaining > bestRemaining) {
             bestRemaining = remaining
             bestId = t.id
@@ -394,7 +435,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
     schemaVersion: number
     savedAt?: string
     settings: { tableCount: number; seatsPerTable: number }
-    tables: { id: string; name: string }[]
+    tables: { id: string; name: string; seatLimit?: number | null }[]
     guests: { id: string; name: string; multiplier: number; tableId: string | null; order: number }[]
   }
 
@@ -404,10 +445,10 @@ export function createSeatingStore(options: StoreOptions = {}) {
       return { ok: false, error: '文件内容不是有效的存档（JSON 对象）' }
     }
     const p = raw as Partial<ArchivePayload>
-    if (p.schemaVersion !== SCHEMA_VERSION) {
+    if (!SUPPORTED_SCHEMA_VERSIONS.includes(p.schemaVersion as 1 | 2)) {
       return {
         ok: false,
-        error: `存档版本不兼容（期望 ${SCHEMA_VERSION}，实际 ${String(p.schemaVersion)}）`,
+        error: `存档版本不兼容（支持 ${SUPPORTED_SCHEMA_VERSIONS.join('/')}，实际 ${String(p.schemaVersion)}）`,
       }
     }
     const settings = p.settings as ArchivePayload['settings'] | undefined
@@ -436,6 +477,13 @@ export function createSeatingStore(options: StoreOptions = {}) {
       const t = p.tables[i]
       if (!t || typeof t !== 'object' || Array.isArray(t)) {
         return { ok: false, error: `存档第 ${i + 1} 个桌位条目格式无效` }
+      }
+      if (
+        t.seatLimit !== undefined &&
+        t.seatLimit !== null &&
+        (typeof t.seatLimit !== 'number' || !Number.isFinite(t.seatLimit))
+      ) {
+        return { ok: false, error: `存档第 ${i + 1} 个桌位条目 seatLimit 无效` }
       }
     }
     for (let i = 0; i < p.guests.length; i++) {
@@ -478,13 +526,20 @@ export function createSeatingStore(options: StoreOptions = {}) {
         typeof t.name === 'string' && t.name.trim()
           ? t.name.trim().slice(0, TABLE_NAME_MAX)
           : defaultTableName(allTables.length)
-      allTables.push({ id, name })
+      // v1 存档无 seatLimit → null；v2 的值钳位 1–20（迁移入口，§13.4）
+      const seatLimit =
+        typeof t.seatLimit === 'number' && Number.isFinite(t.seatLimit)
+          ? clamp(Math.round(t.seatLimit), SEATS_PER_TABLE_MIN, SEATS_PER_TABLE_MAX)
+          : null
+      allTables.push({ id, name, seatLimit })
     }
     // 桌数上限：超出部分的宾客退回名单（tableId 校验只认保留的桌）
     const keptTables = allTables.slice(0, TABLE_COUNT_MAX)
     const keptTableIds = new Set(keptTables.map((t) => t.id))
     const tables: TableInfo[] =
-      keptTables.length > 0 ? keptTables : [{ id: uid('t'), name: defaultTableName(0) }]
+      keptTables.length > 0
+        ? keptTables
+        : [{ id: uid('t'), name: defaultTableName(0), seatLimit: null }]
 
     const seenGuestIds = new Set<string>()
     const guests: Guest[] = []
@@ -640,9 +695,13 @@ export function createSeatingStore(options: StoreOptions = {}) {
     removeGuest,
     renameGuest,
     renameTable,
+    setTableSeatLimit,
     cycleMultiplier,
     autoBalance,
     resetAll,
+    /* 查询补充 */
+    tableSeatLimit,
+    customLimitCount,
     /* 撤销/重做（C2） */
     undo,
     redo,

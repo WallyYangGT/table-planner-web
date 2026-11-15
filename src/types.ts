@@ -14,6 +14,8 @@ export interface Guest {
 export interface TableInfo {
   id: string
   name: string
+  /** 本桌独立上限；null = 跟随全局 settings.seatsPerTable（C4，v1.1 起） */
+  seatLimit: number | null
 }
 
 export interface Settings {

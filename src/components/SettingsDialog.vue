@@ -13,7 +13,8 @@ import { showToast } from '../composables/useToast'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { tables, guests, totalHeadcount, applySettings, tableHeadcount, settings } = seatingStore
+const { tables, guests, totalHeadcount, applySettings, tableHeadcount, settings, customLimitCount } =
+  seatingStore
 
 const draft = reactive({ tableCount: 10, seatsPerTable: 10 })
 const tableCountInput = ref<HTMLInputElement | null>(null)
@@ -126,11 +127,11 @@ const shrinkInfo = computed(() => {
   return { count, heads }
 })
 
-/** 应用后将会超员的桌数（保留现状并标红，不自动移出） */
+/** 应用后将会超员的桌数（按各桌生效上限判断：独立上限的桌不随全局变化；保留现状并标红，不自动移出） */
 const overflowTables = computed(() => {
   let count = 0
   for (const t of tables.value.slice(0, effTableCount.value)) {
-    if (tableHeadcount(t.id) > effSeats.value) count++
+    if (tableHeadcount(t.id) > (t.seatLimit ?? effSeats.value)) count++
   }
   return count
 })
@@ -251,6 +252,9 @@ onBeforeUnmount(() => {
             </li>
             <li v-if="overflowTables > 0" class="modal__preview-warn">
               {{ overflowTables }} 桌将超员（保留现状并标红，不会自动移出宾客）
+            </li>
+            <li v-if="customLimitCount > 0">
+              {{ customLimitCount }} 桌使用独立上限，调整全局不影响它们
             </li>
           </ul>
         </div>

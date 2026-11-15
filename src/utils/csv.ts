@@ -5,7 +5,7 @@ import type { Guest, TableInfo } from '../types'
  * 格式：列为桌（表头用桌名），首列"序号"= 1..N；×n 宾客在同一列连续 n 行重复名字；空位留空。
  * 编码：UTF-8 带 BOM + CRLF，Windows Excel 直接打开不乱码。
  *
- * 超员桌导出策略（决策记录见项目书 §13）：数据行数取「每桌上限与所有桌实际人数的最大值」，
+ * 超员桌导出策略（决策记录见项目书 §13）：数据行数取「各桌生效上限与所有桌实际人数的最大值」，
  * 超员桌按桌内顺序延长行数导出全部宾客——绝不截断、不丢人；其余桌在这些行留空。
  */
 
@@ -47,8 +47,11 @@ export function buildSeatingCsv(input: CsvBuildInput): CsvBuildResult {
       .sort((a, b) => a.order - b.order),
   )
   const headsOf = (list: Guest[]): number => list.reduce((sum, g) => sum + g.multiplier, 0)
+  // 各桌生效上限：独立设置优先，否则跟随全局（C4）
+  const limits = input.tables.map((t) => t.seatLimit ?? input.seatsPerTable)
   const maxHeads = perTable.reduce((max, list) => Math.max(max, headsOf(list)), 0)
-  const rows = Math.max(input.seatsPerTable, maxHeads, 1)
+  const maxLimit = limits.reduce((max, n) => Math.max(max, n), 0)
+  const rows = Math.max(maxLimit, maxHeads, 1)
 
   const lines: string[] = [['序号', ...input.tables.map((t) => csvCell(t.name))].join(',')]
   for (let row = 0; row < rows; row++) {
@@ -77,7 +80,7 @@ export function buildSeatingCsv(input: CsvBuildInput): CsvBuildResult {
     assignedHeads,
     unassignedHeads: totalHeads - assignedHeads,
     unassignedGuests: input.guests.filter((g) => !g.tableId || !tableIds.has(g.tableId)).length,
-    extraRows: Math.max(0, rows - input.seatsPerTable),
+    extraRows: Math.max(0, rows - maxLimit),
   }
 }
 

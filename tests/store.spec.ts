@@ -177,6 +177,106 @@ describe('设置变更迁移（§7.2）', () => {
   })
 })
 
+describe('单桌独立上限（C4，v1.1）', () => {
+  it('独立上限生效：高于全局可多坐，低于全局提前拦截', () => {
+    store.applySettings({ tableCount: 2, seatsPerTable: 4 })
+    const [t1, t2] = store.tables.value.map((t) => t.id)
+    const [a, b] = add(['甲', '乙'])
+    // 主桌独立上限 6（高于全局 4）
+    expect(store.setTableSeatLimit(t1, 6)).toBe(true)
+    store.moveGuest(a, t1)
+    store.cycleMultiplier(a)
+    store.cycleMultiplier(a) // 甲×3
+    store.moveGuest(b, t1) // 3+1=4 ≤ 6 → 全局会拦，独立上限放行
+    expect(store.tableHeadcount(t1)).toBe(4)
+    // t2 跟随全局 4：甲×3 已在 t1，b 已占……改测：新宾客进 t2 到 4 满后再进被拒
+    const [c, d] = add(['丙', '丁'])
+    store.moveGuest(c, t2)
+    store.moveGuest(d, t2)
+    store.moveGuest(d, t2) // 已在 t2，同桌放行
+    store.applySettings({ tableCount: 2 }) // 无操作刷新
+    expect(store.setTableSeatLimit(t2, 2)).toBe(true) // 独立上限降到 2（< 现 2 人）→ 满不超
+    const [e] = add(['戊'])
+    expect(store.canSeat(e, t2)).toBe(false)
+    expect(store.moveGuest(e, t2)).toBe(false)
+    // 总座位 = Σ生效上限：6 + 2 = 8
+    expect(store.totalSeats.value).toBe(8)
+    expect(store.customLimitCount.value).toBe(2)
+  })
+
+  it('setTableSeatLimit 钳位 1–20、恢复全局、可撤销', () => {
+    const t1 = store.tables.value[0].id
+    expect(store.setTableSeatLimit(t1, 99)).toBe(true)
+    expect(store.tableSeatLimit(t1)).toBe(20)
+    expect(store.setTableSeatLimit(t1, 0)).toBe(true)
+    expect(store.tableSeatLimit(t1)).toBe(1)
+    expect(store.setTableSeatLimit(t1, null)).toBe(true)
+    expect(store.tableSeatLimit(t1)).toBe(store.settings.value.seatsPerTable)
+    expect(store.canUndo.value).toBe(true)
+    store.undo()
+    expect(store.tableSeatLimit(t1)).toBe(1) // 撤销"恢复全局"
+  })
+
+  it('调整全局不影响独立上限的桌；applySettings 后独立上限保留', () => {
+    store.applySettings({ tableCount: 2, seatsPerTable: 10 })
+    const t1 = store.tables.value[0].id
+    store.setTableSeatLimit(t1, 15)
+    store.applySettings({ seatsPerTable: 6 })
+    expect(store.tableSeatLimit(t1)).toBe(15)
+    expect(store.tableSeatLimit(store.tables.value[1].id)).toBe(6)
+    expect(store.customLimitCount.value).toBe(1)
+  })
+
+  it('autoBalance 按独立上限分配容量', () => {
+    store.applySettings({ tableCount: 2, seatsPerTable: 3 })
+    const t1 = store.tables.value[0].id
+    store.setTableSeatLimit(t1, 6) // 主桌 6、副桌 3
+    add(['甲', '乙', '丙'], 3) // 3 家 ×3 = 9 人
+    const r = store.autoBalance()
+    expect(r.placedHeads).toBe(9)
+    expect(r.leftoverGuests).toBe(0)
+    expect(store.tableHeadcount(t1)).toBe(6) // 主桌装 2 家
+  })
+})
+
+describe('存档 v2 迁移（C4）', () => {
+  it('v1 存档导入后 seatLimit 规范化为 null；再次导出为 v2', () => {
+    const storage = mockStorage()
+    const s1 = makeStore(storage)
+    const payload = {
+      schemaVersion: 1,
+      settings: { tableCount: 2, seatsPerTable: 8 },
+      tables: [{ id: 't1', name: '主桌' }],
+      guests: [{ id: 'g1', name: '张三', multiplier: 1, tableId: 't1', order: 0 }],
+    }
+    expect(s1.validateArchive(payload).ok).toBe(true)
+    s1.applyArchive(payload)
+    expect(s1.tables.value[0].seatLimit).toBeNull()
+    s1.saveNow()
+    const s2 = makeStore(storage)
+    expect(s2.tables.value[0].seatLimit).toBeNull()
+    expect(JSON.parse(s2.serialize()).schemaVersion).toBe(2)
+  })
+
+  it('v2 存档 seatLimit 钳位 1–20；非法 seatLimit 整体拒绝', () => {
+    const base = {
+      schemaVersion: 2,
+      settings: { tableCount: 2, seatsPerTable: 8 },
+      guests: [],
+    }
+    store.applyArchive({
+      ...base,
+      tables: [
+        { id: 't1', name: '主桌', seatLimit: 99 },
+        { id: 't2', name: '2桌', seatLimit: null },
+      ],
+    })
+    expect(store.tableSeatLimit(store.tables.value[0].id)).toBe(20)
+    expect(store.tables.value[1].seatLimit).toBeNull()
+    expect(store.validateArchive({ ...base, tables: [{ id: 't1', name: 'x', seatLimit: 'abc' }] }).ok).toBe(false)
+  })
+})
+
 describe('存档校验 validateArchive', () => {
   const valid = {
     schemaVersion: 1,
@@ -185,17 +285,26 @@ describe('存档校验 validateArchive', () => {
     guests: [{ id: 'g1', name: '张三', multiplier: 9, tableId: 't1', order: 0 }],
   }
 
-  it('合法存档通过并给出摘要（倍数按钳位后的值统计）', () => {
+  it('合法存档通过并给出摘要（倍数按钳位后的值统计）；v1/v2 均接受', () => {
     const r = store.validateArchive(valid)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.summary).toContain('约 3 人')
+    // v1（无 seatLimit 字段的旧存档）仍然可导入
+    const v1: { schemaVersion: number; settings: unknown; tables: unknown; guests: unknown } = {
+      ...valid,
+      schemaVersion: 1,
+      tables: valid.tables.map((t) => ({ id: t.id, name: t.name })),
+    }
+    expect(store.validateArchive(v1).ok).toBe(true)
   })
 
   it('整体拒绝：非对象/数组/版本不符/settings 非法/缺数组/条目畸形', () => {
     expect(store.validateArchive(null).ok).toBe(false)
     expect(store.validateArchive('x').ok).toBe(false)
     expect(store.validateArchive([]).ok).toBe(false)
-    expect(store.validateArchive({ ...valid, schemaVersion: 2 }).ok).toBe(false)
+    // 版本 3 不支持（当前支持 1/2）
+    expect(store.validateArchive({ ...valid, schemaVersion: 3 }).ok).toBe(false)
+    expect(store.validateArchive({ ...valid, schemaVersion: 0 }).ok).toBe(false)
     expect(
       store.validateArchive({ ...valid, settings: { tableCount: '2', seatsPerTable: 8 } }).ok,
     ).toBe(false)

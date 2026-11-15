@@ -9,7 +9,7 @@ function guest(name: string, multiplier: 1 | 2 | 3, order: number, tableId: stri
 }
 
 function table(id: string, name: string): TableInfo {
-  return { id, name }
+  return { id, name, seatLimit: null }
 }
 
 describe('csvCell 转义', () => {
@@ -108,10 +108,29 @@ describe('buildSeatingCsv（M10）', () => {
     expect(r.content).toContain('"主,桌"')
   })
 
-  it('空数据时至少输出表头与 1 行序号', () => {
+  it('无桌位时输出表头与 1 行序号（行数取各桌生效上限与人数的最大值）', () => {
     const r = buildSeatingCsv({ tables: [], guests: [], seatsPerTable: 10 })
     const lines = r.content.slice(1).split('\r\n').filter((l) => l !== '')
     expect(lines[0]).toBe('序号')
-    expect(lines).toHaveLength(11)
+    expect(lines).toHaveLength(2)
+  })
+
+  it('独立上限桌（C4）：行数按最大生效上限延长，其余桌留空', () => {
+    const tables = [
+      { id: 't1', name: '主桌', seatLimit: 12 },
+      { id: 't2', name: '2桌', seatLimit: null },
+    ]
+    const guests = [
+      guest('甲', 1, 0, 't1'),
+      guest('乙', 1, 1, 't2'),
+    ]
+    const r = buildSeatingCsv({ tables, guests, seatsPerTable: 10 })
+    expect(r.rows).toBe(12)
+    const lines = r.content.slice(1).split('\r\n').filter((l) => l !== '')
+    expect(lines[0]).toBe('序号,主桌,2桌')
+    expect(lines[1]).toBe('1,甲,乙')
+    expect(lines[2]).toBe('2,,') // t2 上限 10 但只有 1 位 ×1 宾客 → 第 2 行留空
+    expect(lines[12]).toBe('12,,')
+    expect(lines).toHaveLength(13)
   })
 })

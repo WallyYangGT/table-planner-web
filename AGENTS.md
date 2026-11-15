@@ -44,9 +44,9 @@ seating-chart/
 ## 4. 架构硬约定（改代码前必读）
 
 - **状态唯一入口**：`src/stores/seating.ts` 模块级单例；组件不得直接改 `settings`（只读快照），写操作一律走 store API（`applySettings / moveGuest / addGuest / …`）。
-- **容量规则**：跨桌 `桌内人数(Σ倍数) + multiplier ≤ seatsPerTable`，非法落点在 store 层拒绝；超员桌保留现状标红，绝不静默移出/丢弃宾客。
+- **容量规则**：跨桌 `桌内人数(Σ倍数) + multiplier ≤ 该桌生效上限`；生效上限 = `table.seatLimit ?? settings.seatsPerTable`（C4，主桌等可独立设 1–20）；非法落点在 store 层拒绝；超员桌保留现状标红，绝不静默移出/丢弃宾客；全局 seatsPerTable 调整不清除独立上限。
 - **拖拽**：自研 useDrag（Pointer Events，触屏长按 250ms），落点统一走 `store.moveGuest`；勿引入 HTML5 DnD / vuedraggable（弃用原因见项目书 §2）。
-- **持久化**：主档 key `seating-chart:v1`，槽索引 `seating-chart:slots:v1`，槽内容 `seating-chart:slot:v1:<id>`；schemaVersion=1，字段变更需在 validateArchive 加迁移分支。
+- **持久化**：主档 key `seating-chart:v1`，槽索引 `seating-chart:slots:v1`，槽内容 `seating-chart:slot:v1:<id>`；schemaVersion=**2**（v2=TableInfo.seatLimit，validateArchive 兼容导入 v1 并在保存时升级），字段变更需按同模式加版本分支。
 - **无障碍**：弹窗必须带焦点陷阱 + inert + aria-labelledby（utils/focusTrap）；图标按钮必须有 aria-label；删除类操作两步确认。
 - **CSV**：UTF-8 BOM + CRLF、RFC 4180 转义、`= + - @ \t` 开头防公式注入前缀 `'`；行数 = max(每桌上限，最大桌人数)，超员桌不截断。
 
