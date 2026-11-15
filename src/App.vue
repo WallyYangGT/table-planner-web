@@ -7,7 +7,7 @@ import { drag } from './composables/useDrag'
 import { toast } from './composables/useToast'
 import { seatingStore } from './stores/seating'
 
-/** 撤销/重做快捷键（C2）：输入控件内不拦截；弹窗打开时不作用于背景数据 */
+/** 撤销/重做快捷键（C2）：输入控件内、拖拽中、弹窗打开时（含焦点不在弹窗内）不拦截背景数据 */
 function onKeydown(e: KeyboardEvent): void {
   if (e.isComposing || e.keyCode === 229) return
   if (!(e.ctrlKey || e.metaKey)) return
@@ -25,7 +25,9 @@ function onKeydown(e: KeyboardEvent): void {
   ) {
     return
   }
-  if (target?.closest?.('.modal-mask')) return
+  // 弹窗打开时无论焦点在哪都不作用于背景（复审 P2-5：焦点在 body 时 target 检查会失效）
+  if (document.querySelector('.modal-mask')) return
+  if (drag.active) return
   e.preventDefault()
   if (isUndo) seatingStore.undo()
   else seatingStore.redo()

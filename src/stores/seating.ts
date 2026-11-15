@@ -1,6 +1,7 @@
 import { computed, reactive, shallowRef, watch } from 'vue'
 import type { Guest, Multiplier, Settings, TableInfo } from '../types'
 import { showToast } from '../composables/useToast'
+import { formatLocalDate } from '../utils/time'
 
 export const TABLE_COUNT_MIN = 1
 export const TABLE_COUNT_MAX = 50
@@ -16,6 +17,7 @@ const STORAGE_KEY = 'seating-chart:v1'
 const SCHEMA_VERSION = 1
 
 export type ValidateResult = { ok: true; summary: string } | { ok: false; error: string }
+export type LoadResult = 'loaded' | 'empty' | 'invalid'
 
 function uid(prefix: string): string {
   const rand =
@@ -49,17 +51,21 @@ export interface StoreOptions {
 
 export type SeatingStore = ReturnType<typeof createSeatingStore>
 
+/** 缺省存储解析：localStorage 的 getter 本身可能抛 SecurityError（禁存储策略/沙箱 iframe），必须兜底为内存模式（复审 P1-2） */
+function resolveDefaultStorage(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * 工厂化的坐次 store：浏览器里以模块级单例使用（见文件底部），
  * 测试中可注入 mock storage / 关闭生命周期监听实现完全隔离。
  */
 export function createSeatingStore(options: StoreOptions = {}) {
-  const storage =
-    options.storage !== undefined
-      ? options.storage
-      : typeof localStorage !== 'undefined'
-        ? localStorage
-        : null
+  const storage = options.storage !== undefined ? options.storage : resolveDefaultStorage()
   const registerLifecycle = options.registerLifecycle ?? true
 
   const state = reactive({
@@ -163,7 +169,8 @@ export function createSeatingStore(options: StoreOptions = {}) {
 
   const undoStack = shallowRef<Snapshot[]>([])
   const redoStack = shallowRef<Snapshot[]>([])
-  let historySuspended = false
+  /** 暂停历史记录的深度计数：autoBalance 等批量操作整体只记一步（复审 P3 防御性） */
+  let historySuspendDepth = 0
 
   function pushUndo(snap: Snapshot): void {
     const next = [...undoStack.value, snap]
@@ -172,7 +179,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
 
   /** 变更后调用：状态确实变化才把变更前快照压入撤销栈，并清空重做栈 */
   function commitChanged(before: Snapshot): void {
-    if (historySuspended) return
+    if (historySuspendDepth > 0) return
     if (JSON.stringify(takeSnapshot()) === JSON.stringify(before)) return
     pushUndo(before)
     redoStack.value = []
@@ -349,7 +356,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
     let leftoverGuests = 0
     let leftoverHeads = 0
 
-    historySuspended = true
+    historySuspendDepth++
     try {
       const pool = state.guests
         .filter((g) => !g.tableId || !tableIds.value.has(g.tableId))
@@ -364,8 +371,8 @@ export function createSeatingStore(options: StoreOptions = {}) {
             bestId = t.id
           }
         }
-        if (bestId) {
-          moveGuest(g.id, bestId)
+        // moveGuest 内部会再校验一次；万一失败按 leftover 计数，绝不误报"已安排"
+        if (bestId && moveGuest(g.id, bestId)) {
           placedGuests++
           placedHeads += g.multiplier
         } else {
@@ -374,7 +381,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
         }
       }
     } finally {
-      historySuspended = false
+      historySuspendDepth--
     }
     commitChanged(before)
     return { placedGuests, placedHeads, leftoverGuests, leftoverHeads }
@@ -441,7 +448,8 @@ export function createSeatingStore(options: StoreOptions = {}) {
       const m = clamp(Math.round(Number(g?.multiplier)) || 1, 1, 3) || 1
       return sum + m
     }, 0)
-    const savedAt = typeof p.savedAt === 'string' ? ` · 保存于 ${p.savedAt.slice(0, 10)}` : ''
+    const savedAt =
+      typeof p.savedAt === 'string' ? ` · 保存于 ${formatLocalDate(p.savedAt) ?? '未知日期'}` : ''
     const tableNote =
       p.tables.length > TABLE_COUNT_MAX ? ` · 超出 ${TABLE_COUNT_MAX} 桌的部分将退回名单` : ''
     return {
@@ -552,18 +560,18 @@ export function createSeatingStore(options: StoreOptions = {}) {
     }
   }
 
-  /** 启动时恢复；无存档或校验失败返回 false */
-  function loadFromStorage(): boolean {
-    if (!storage) return false
+  /** 启动时恢复；区分"无存档"与"存档无效"（无效时由调用方提示，复审 P3） */
+  function loadFromStorage(): LoadResult {
+    if (!storage) return 'empty'
     try {
       const raw = storage.getItem(STORAGE_KEY)
-      if (!raw) return false
+      if (!raw) return 'empty'
       const parsed: unknown = JSON.parse(raw)
-      if (!validateArchive(parsed).ok) return false
+      if (!validateArchive(parsed).ok) return 'invalid'
       applyArchive(parsed)
-      return true
+      return 'loaded'
     } catch {
-      return false
+      return 'invalid'
     }
   }
 
@@ -593,9 +601,16 @@ export function createSeatingStore(options: StoreOptions = {}) {
   }
 
   // 启动恢复是"载入初始数据"而非用户操作：暂停历史记录，保证初始 canUndo === false
-  historySuspended = true
-  loadFromStorage()
-  historySuspended = false
+  historySuspendDepth++
+  const loadResult = loadFromStorage()
+  historySuspendDepth--
+  if (loadResult === 'invalid') {
+    // 存档损坏/版本不符：明确提示而不是静默回退（复审 P3）
+    showToast('本地存档损坏或版本不符，已重置为默认状态', 'warn')
+  } else if (loadResult === 'empty' && storage === null && options.storage === undefined) {
+    // 默认存储解析失败（浏览器禁用存储）：降级为内存模式并告知（复审 P1-2）
+    showToast('浏览器本地存储不可用，数据仅保留在当前页面', 'warn')
+  }
 
   return {
     /* 查询 */

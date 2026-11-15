@@ -12,6 +12,7 @@ import {
   type SlotMeta,
 } from '../utils/slots'
 import { setBackgroundInert, trapTabKey } from '../utils/focusTrap'
+import { formatLocalDateTime } from '../utils/time'
 import { showToast } from '../composables/useToast'
 
 const props = defineProps<{ open: boolean }>()
@@ -32,6 +33,7 @@ const confirmClear = ref(false)
 /* ---- 存档槽（C6） ---- */
 const slots = ref<SlotMeta[]>([])
 const slotName = ref('')
+const slotInputEl = ref<HTMLInputElement | null>(null)
 const confirmDeleteId = ref<string | null>(null)
 let deleteTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -72,7 +74,8 @@ function onLoadSlot(id: string): void {
   nextTick(() => cancelBtnEl.value?.focus())
 }
 
-function onDeleteSlotClick(slot: SlotMeta): void {
+/** 两步删除：失败告警并把焦点放到相邻删除按钮/存档名输入框（复审 P3 焦点回收） */
+async function onDeleteSlotClick(slot: SlotMeta): Promise<void> {
   if (confirmDeleteId.value !== slot.id) {
     confirmDeleteId.value = slot.id
     clearTimeout(deleteTimer)
@@ -81,13 +84,27 @@ function onDeleteSlotClick(slot: SlotMeta): void {
   }
   clearTimeout(deleteTimer)
   confirmDeleteId.value = null
-  deleteSlot(slot.id)
+  const indexBefore = slots.value.findIndex((s) => s.id === slot.id)
+  const ok = deleteSlot(slot.id)
   refreshSlots()
-  showToast(`已删除存档槽「${slot.name}」`)
+  if (ok) showToast(`已删除存档槽「${slot.name}」`)
+  else showToast('删除失败：浏览器存储不可用，条目可能仍在列表中', 'warn')
+  await nextTick()
+  const deleteBtns = [
+    ...(menuEl.value?.querySelectorAll<HTMLButtonElement>(
+      '.archive-menu__slot-actions button:nth-child(2)',
+    ) ?? []),
+  ]
+  const target =
+    ok && deleteBtns.length > 0
+      ? deleteBtns[Math.min(Math.max(indexBefore, 0), deleteBtns.length - 1)]
+      : slotInputEl.value
+  target?.focus()
 }
 
+/** ISO 串按本地时区展示；无效兜底（复审 P2-3） */
 function slotTime(iso: string): string {
-  return iso.slice(5, 16).replace('T', ' ')
+  return formatLocalDateTime(iso) ?? '—'
 }
 
 /* ---- 弹窗 inert 背景（P2-7）：任一确认弹窗打开时挡住主界面 ---- */
@@ -204,7 +221,7 @@ function doClear(): void {
   seatingStore.resetAll()
   confirmClear.value = false
   emit('close')
-  showToast('已清空全部数据', 'warn')
+  showToast('已清空当前排桌', 'warn')
 }
 
 function cancelClear(): void {
@@ -221,12 +238,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="open" ref="menuEl" class="archive-menu" role="menu" aria-label="存档操作">
+  <div v-if="open" ref="menuEl" class="archive-menu" role="dialog" aria-label="存档操作">
     <!-- 多存档槽（C6） -->
     <div class="archive-menu__slots">
       <p class="archive-menu__slots-title">存档槽（本机 {{ slots.length }}/{{ MAX_SLOTS }}）</p>
       <form class="archive-menu__slot-form" @submit.prevent="onSaveSlot">
         <input
+          ref="slotInputEl"
           v-model="slotName"
           class="input archive-menu__slot-input"
           type="text"
@@ -269,18 +287,18 @@ onBeforeUnmount(() => {
 
     <div class="archive-menu__divider" aria-hidden="true"></div>
 
-    <button class="archive-menu__item" role="menuitem" @click="onExport">
+    <button class="archive-menu__item" role="button" @click="onExport">
       ⬇ 导出存档（JSON）
     </button>
-    <button class="archive-menu__item" role="menuitem" @click="onImportClick">
+    <button class="archive-menu__item" role="button" @click="onImportClick">
       📂 导入存档…
     </button>
     <button
       class="archive-menu__item archive-menu__item--danger"
-      role="menuitem"
+      role="button"
       @click="onClearAllClick"
     >
-      🗑 清空全部数据
+      🗑 清空当前排桌
     </button>
     <input
       ref="fileEl"
@@ -329,10 +347,12 @@ onBeforeUnmount(() => {
         @keydown="onModalKeydown($event, clearModalEl)"
       >
         <header class="modal__head">
-          <h2 id="clear-confirm-title" class="modal__title">确认清空全部数据？</h2>
+          <h2 id="clear-confirm-title" class="modal__title">确认清空当前排桌？</h2>
         </header>
         <div class="modal__body">
-          <p class="modal__text">将删除全部宾客与桌位数据，恢复为默认 10 桌 × 10 人。</p>
+          <p class="modal__text">
+            将删除当前全部宾客与桌位数据，恢复为默认 10 桌 × 10 人。命名存档槽不受影响。
+          </p>
           <p class="modal__warn-text">可用「撤销」（Ctrl+Z）恢复；建议先「导出存档」备份。</p>
         </div>
         <footer class="modal__foot">

@@ -36,10 +36,10 @@ function onExportCsv(): void {
   }
   downloadCsv(result.content)
   showToast(
-    result.unassignedHeads > 0
-      ? `CSV 已导出；${result.unassignedHeads} 位未安排宾客未包含`
+    result.unassignedGuests > 0
+      ? `CSV 已导出；${result.unassignedGuests} 位宾客（${result.unassignedHeads} 人）未安排，未包含`
       : `CSV 座次表已导出（${result.assignedHeads} 人）`,
-    result.unassignedHeads > 0 ? 'warn' : 'info',
+    result.unassignedGuests > 0 ? 'warn' : 'info',
   )
 }
 
@@ -84,7 +84,7 @@ function onPrint(): void {
       <button
         ref="archiveBtn"
         class="btn archive-menu-trigger"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         :aria-expanded="archiveOpen"
         @click="archiveOpen = !archiveOpen"
       >

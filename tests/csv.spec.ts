@@ -23,6 +23,14 @@ describe('csvCell 转义', () => {
     expect(csvCell('a\nb')).toBe('"a\nb"')
     expect(csvCell('a\rb')).toBe('"a\rb"')
   })
+
+  it('公式样文本前置单引号，防 Excel 公式注入（复审 P3）', () => {
+    expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)")
+    expect(csvCell('+1+1')).toBe("'+1+1")
+    expect(csvCell('-2')).toBe("'-2")
+    expect(csvCell('@cmd')).toBe("'@cmd")
+    expect(csvCell('\t=1')).toBe("'\t=1")
+  })
 })
 
 describe('buildSeatingCsv（M10）', () => {
@@ -49,6 +57,7 @@ describe('buildSeatingCsv（M10）', () => {
     expect(r.rows).toBe(3)
     expect(r.assignedHeads).toBe(6)
     expect(r.unassignedHeads).toBe(1)
+    expect(r.unassignedGuests).toBe(1)
     expect(r.extraRows).toBe(0)
   })
 
@@ -85,6 +94,7 @@ describe('buildSeatingCsv（M10）', () => {
     })
     expect(r.assignedHeads).toBe(1)
     expect(r.unassignedHeads).toBe(2)
+    expect(r.unassignedGuests).toBe(1)
     const lines = r.content.slice(1).split('\r\n').filter((l) => l !== '')
     expect(lines).toEqual(['序号,1桌', '1,甲', '2,'])
   })

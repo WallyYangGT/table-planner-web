@@ -37,15 +37,20 @@ const { tables, settings } = seatingStore
   align-items: start;
 }
 
-/* ---- 打印视图（C5）：桌区全量输出，固定三列便于 A4 排版 ---- */
+/* ---- 打印视图（C5）：桌区全量输出，固定三列便于 A4 排版 ----
+   minmax(0,1fr) 防长姓名 nowrap 撑破列宽把第三列挤出页外（复审 P1-1） */
 @media print {
   .board {
     overflow: visible;
     padding-right: 0;
   }
 
+  .board__summary {
+    display: none;
+  }
+
   .board__grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 }

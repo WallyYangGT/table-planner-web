@@ -311,11 +311,15 @@ describe('一键均分 autoBalance（C1）', () => {
     expect(left.tableId).toBeNull()
   })
 
-  it('无空位时全员留名单', () => {
+  it('无空位时全员留名单（真实造宾客验证，复审 P3）', () => {
     store.applySettings({ tableCount: 1, seatsPerTable: 2 })
+    const ids = add(['甲'], 3)
     const r = store.autoBalance()
     expect(r.placedGuests).toBe(0)
-    expect(store.unassignedGuests.value).toHaveLength(0)
+    expect(r.leftoverGuests).toBe(1)
+    expect(r.leftoverHeads).toBe(3)
+    expect(store.guests.value.find((g) => g.id === ids[0])?.tableId).toBeNull()
+    expect(store.unassignedGuests.value).toHaveLength(1)
   })
 })
 

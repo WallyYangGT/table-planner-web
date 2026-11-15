@@ -24,16 +24,23 @@ export interface CsvBuildResult {
   assignedHeads: number
   /** 未安排人数（含倍数） */
   unassignedHeads: number
+  /** 未安排宾客位数（不含倍数，用于提示口径） */
+  unassignedGuests: number
   /** 因超员桌比每桌上限多出的行数 */
   extraRows: number
 }
 
+/** 防公式注入（复审 P3）：以 = + - @ 开头或以制表符/回车开头的文本，Excel 打开时可能被当公式执行，前置单引号规避 */
+const FORMULA_LIKE = /^[=+\-@\t\r]/
+
 /** CSV 单元格转义：含逗号/引号/换行时包裹双引号，内部引号翻倍（RFC 4180） */
 export function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+  const v = FORMULA_LIKE.test(value) ? `'${value}` : value
+  return /[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v
 }
 
 export function buildSeatingCsv(input: CsvBuildInput): CsvBuildResult {
+  const tableIds = new Set(input.tables.map((t) => t.id))
   const perTable = input.tables.map((t) =>
     input.guests
       .filter((g) => g.tableId === t.id)
@@ -69,6 +76,7 @@ export function buildSeatingCsv(input: CsvBuildInput): CsvBuildResult {
     rows,
     assignedHeads,
     unassignedHeads: totalHeads - assignedHeads,
+    unassignedGuests: input.guests.filter((g) => !g.tableId || !tableIds.has(g.tableId)).length,
     extraRows: Math.max(0, rows - input.seatsPerTable),
   }
 }

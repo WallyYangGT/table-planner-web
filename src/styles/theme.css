@@ -220,7 +220,9 @@ body.is-dragging {
   background: var(--cream);
 }
 
-/* ---- 打印视图（C5）：全局隐藏交互层，正文白底 ---- */
+/* ---- 打印视图（C5）：全局隐藏交互层，正文白底 ----
+   注意 .guest__name / .guest__icon 在 GuestCard 子组件内，scoped 样式给不到，
+   必须放全局并用 !important 压过子组件的 nowrap（复审 P2-4/P1-1） */
 @media print {
   @page {
     margin: 10mm;
@@ -234,8 +236,15 @@ body.is-dragging {
   .toast,
   .drag-ghost,
   .modal-mask,
-  .archive-menu {
+  .archive-menu,
+  .guest__icon,
+  .guest__menu {
     display: none !important;
+  }
+
+  .guest__name {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
   }
 }
 
@@ -312,7 +321,8 @@ body.is-dragging {
 .modal-mask {
   position: fixed;
   inset: 0;
-  z-index: 900;
+  /* 高于移桌菜单(1000)/存档菜单(500)：弹窗打开时遮罩必须盖住一切浮层（复审 P3） */
+  z-index: 1200;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -460,7 +470,8 @@ body.is-dragging {
   position: fixed;
   left: 50%;
   bottom: 28px;
-  z-index: 1100;
+  /* 置于弹窗之上：导入/清空确认后的提示不被遮罩挡住 */
+  z-index: 1300;
   transform: translateX(-50%);
   max-width: min(90vw, 480px);
   padding: 10px 18px;

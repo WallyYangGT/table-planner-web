@@ -313,9 +313,11 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
   border-radius: var(--radius);
 }
 
-/* ---- 打印视图（C5）：去阴影/悬停，整卡不跨页；隐藏桌内操作按钮 ---- */
+/* ---- 打印视图（C5）：去阴影/悬停，整卡不跨页，隐藏空桌交互提示 ----
+   min-width:0 允许卡片收窄到列宽（复审 P1-1）；操作按钮隐藏规则在 theme.css 全局打印块 */
 @media print {
   .table {
+    min-width: 0;
     box-shadow: none;
     break-inside: avoid;
   }
@@ -325,8 +327,8 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
     box-shadow: none;
   }
 
-  .guest__icon {
-    display: none !important;
+  .table__empty {
+    display: none;
   }
 }
 </style>

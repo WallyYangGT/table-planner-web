@@ -26,20 +26,45 @@ function uid(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-/** 索引损坏时按空处理（各槽内容仍在，可删后重建） */
+/**
+ * 读索引：逐条全字段校验（复审 P2-1），坏条目剔除、重复 id 去重、裁到上限，
+ * 保证 ArchiveMenu 渲染拿到的永远是完整合法的 SlotMeta。
+ */
 function readIndex(): SlotMeta[] {
   try {
     const raw = localStorage.getItem(INDEX_KEY)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (m): m is SlotMeta =>
-        !!m &&
-        typeof m === 'object' &&
-        typeof (m as SlotMeta).id === 'string' &&
-        typeof (m as SlotMeta).name === 'string',
-    )
+    const seen = new Set<string>()
+    const list: SlotMeta[] = []
+    for (const m of parsed) {
+      if (list.length >= MAX_SLOTS) break
+      if (!m || typeof m !== 'object') continue
+      const t = m as Partial<SlotMeta>
+      if (
+        typeof t.id !== 'string' ||
+        !t.id ||
+        typeof t.name !== 'string' ||
+        typeof t.savedAt !== 'string' ||
+        !Number.isFinite(Number(t.tableCount)) ||
+        !Number.isFinite(Number(t.guestCount)) ||
+        !Number.isFinite(Number(t.headcount)) ||
+        seen.has(t.id)
+      ) {
+        continue
+      }
+      seen.add(t.id)
+      list.push({
+        id: t.id,
+        name: t.name.slice(0, SLOT_NAME_MAX),
+        savedAt: t.savedAt,
+        tableCount: Math.max(0, Math.round(Number(t.tableCount))),
+        guestCount: Math.max(0, Math.round(Number(t.guestCount))),
+        headcount: Math.max(0, Math.round(Number(t.headcount))),
+      })
+    }
+    return list
   } catch {
     return []
   }
@@ -77,7 +102,15 @@ export function saveSlot(rawName: string): SaveSlotResult {
   } catch {
     return { ok: false, reason: 'error' }
   }
-  if (!writeIndex([meta, ...index])) return { ok: false, reason: 'error' }
+  if (!writeIndex([meta, ...index])) {
+    // 索引写失败：回滚槽内容，避免留下不可见的孤儿槽继续占配额（复审 P2-2）
+    try {
+      localStorage.removeItem(SLOT_PREFIX + meta.id)
+    } catch {
+      // 尽力回滚
+    }
+    return { ok: false, reason: 'error' }
+  }
   return { ok: true, meta }
 }
 
@@ -101,11 +134,12 @@ export function readSlot(id: string): SlotPayloadResult {
   }
 }
 
-export function deleteSlot(id: string): void {
+/** 删除槽；返回 false 表示索引写失败（槽内容已删，但界面列表可能仍显示旧条目） */
+export function deleteSlot(id: string): boolean {
   try {
     localStorage.removeItem(SLOT_PREFIX + id)
   } catch {
     // 忽略：索引里删掉后该槽即不可见
   }
-  writeIndex(readIndex().filter((m) => m.id !== id))
+  return writeIndex(readIndex().filter((m) => m.id !== id))
 }
