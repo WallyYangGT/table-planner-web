@@ -4,6 +4,10 @@
 
 技术栈：Vite · Vue 3 · TypeScript · SortableJS（vuedraggable.next，M2 引入）
 
+## 环境
+
+Node.js `^20.19.0 || >=22.12.0`（Vite 7 引擎要求）
+
 ## 开发
 
 ```bash
