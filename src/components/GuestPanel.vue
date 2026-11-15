@@ -60,8 +60,8 @@ watch(
 
 /* ---- 已安排折叠区 ---- */
 /** 折叠区是否实际占据展开空间（决定待定区是否进入紧凑档；两处绑定共用，防条件漂移） */
-const foldOccupiesSpace = computed(() => assignedOpen.value && filteredAssigned.value.length > 0)
 const assignedOpen = ref(false)
+const foldOccupiesSpace = computed(() => assignedOpen.value && filteredAssigned.value.length > 0)
 const assignedCount = computed(() => assignedGuests.value.length)
 const poolHovered = computed(() => drag.active && drag.target?.kind === 'pool')
 
@@ -390,7 +390,8 @@ function onRemoved(): void {
   flex-direction: column;
   overflow: hidden;
   margin-top: 12px;
-  padding-top: 10px;
+  /* 左右 4px：给折叠按钮的 :focus-visible 轮廓留位，避免被 overflow:hidden 裁掉 */
+  padding: 10px 4px 0;
   border-top: 2px solid var(--sand);
 }
 

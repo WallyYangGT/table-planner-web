@@ -13,6 +13,7 @@ export const TABLE_NAME_MAX = 12
 /** 撤销/重做历史上限（C2） */
 export const HISTORY_MAX = 50
 
+/** 兼容性存储 key：勿随品牌/重构改名（改了会丢老用户数据），见 AGENTS.md §4 */
 const STORAGE_KEY = 'seating-chart:v1'
 /** v2（v1.1）：TableInfo 增加可选 seatLimit（C4 每桌独立上限）；v1 存档无该字段，导入时规范化为 null */
 const SCHEMA_VERSION = 2

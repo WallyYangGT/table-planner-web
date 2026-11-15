@@ -10,8 +10,8 @@ import { seatingStore } from '../stores/seating'
 export const MAX_SLOTS = 8
 export const SLOT_NAME_MAX = 20
 
-const INDEX_KEY = 'seating-chart:slots:v1'
-const SLOT_PREFIX = 'seating-chart:slot:v1:'
+const INDEX_KEY = 'seating-chart:slots:v1' // 兼容性 key：勿随品牌/重构改名
+const SLOT_PREFIX = 'seating-chart:slot:v1:' // 同上
 
 export interface SlotMeta {
   id: string
