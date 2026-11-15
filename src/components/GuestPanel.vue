@@ -59,6 +59,8 @@ watch(
 )
 
 /* ---- 已安排折叠区 ---- */
+/** 折叠区是否实际占据展开空间（决定待定区是否进入紧凑档；两处绑定共用，防条件漂移） */
+const foldOccupiesSpace = computed(() => assignedOpen.value && filteredAssigned.value.length > 0)
 const assignedOpen = ref(false)
 const assignedCount = computed(() => assignedGuests.value.length)
 const poolHovered = computed(() => drag.active && drag.target?.kind === 'pool')
@@ -123,10 +125,10 @@ function onRemoved(): void {
 
     <ul
       v-if="filteredUnassigned.length > 0"
-      class="guests__list guests__list--shrinkable"
+      class="guests__list guests__pool"
       :class="{
         'guests__list--droppable': poolHovered,
-        'guests__list--minhalf': assignedCount === 0 || !assignedOpen,
+        'guests__pool--compact': foldOccupiesSpace,
       }"
       data-drop="pool"
     >
@@ -136,10 +138,10 @@ function onRemoved(): void {
     </ul>
     <p
       v-else
-      class="guests__empty"
+      class="guests__empty guests__pool"
       :class="{
         'guests__empty--droppable': poolHovered,
-        'guests__empty--minhalf': assignedCount === 0 || !assignedOpen,
+        'guests__pool--compact': foldOccupiesSpace,
       }"
       role="status"
       data-drop="pool"
@@ -278,8 +280,6 @@ function onRemoved(): void {
 }
 
 .guests__list {
-  flex: 1;
-  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -293,20 +293,29 @@ function onRemoved(): void {
 .guests__form,
 .guests__hint,
 .guests__actions,
-.guests__toolbar,
-.guests__assigned {
+.guests__toolbar {
   flex-shrink: 0;
 }
 
-.guests__list--shrinkable {
+/* 待定区（列表/空态共用）：约半高的"池"（用户反馈：空态与 1~2 人时拖入框面积稳定不塌缩）。
+   移动端（<861px）高度 auto，地板 180px；
+   桌面高度 50%，但用 calc 上限适配矮视口（预留固定区块+折叠按钮约 300px），
+   折叠区展开时进入紧凑档（地板降至 120px，把空间让给已安排列表内部滚动） */
+.guests__pool {
   flex: 0 1 auto;
-  min-height: 0;
+  height: auto;
+  min-height: 180px;
 }
 
-/* 待定区半高（用户反馈）：没有宾客或折叠区收起时，拖入框保持约半高不塌缩——
-   桌上拖回一两个人时落点面积稳定；折叠区展开时让位（无此下限） */
-.guests__list--minhalf {
-  min-height: max(50%, 180px);
+@media (min-width: 861px) {
+  .guests__pool {
+    height: 50%;
+    min-height: min(max(50%, 180px), calc(100% - 300px));
+  }
+
+  .guests__pool--compact {
+    min-height: max(120px, min(max(50%, 180px), calc(100% - 480px)));
+  }
 }
 
 /* ---- PC（≥1200px）双列宾客列表：左栏 478px/538px（App.vue 同断点需同步改），
@@ -314,7 +323,7 @@ function onRemoved(): void {
      scrollbar-gutter 预留滚动条宽度后，1200 档姓名可用约 83px（≥13px×6+5px 余量），
      6 字完整显示、7 字起省略号+悬停全名；行高约 39px ---- */
 @media (min-width: 1200px) {
-  .guests__list--shrinkable {
+  .guests__list.guests__pool {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -366,12 +375,6 @@ function onRemoved(): void {
   border-radius: var(--radius);
 }
 
-/* 待定区无人且折叠区不占空间时保持约半高（用户反馈：拖回人时拖入框面积不骤变）；
-   有已安排宾客且折叠区展开时不强制半高，避免与折叠区叠加溢出面板 */
-.guests__empty--minhalf {
-  min-height: max(50%, 180px);
-}
-
 /* ---- 拖拽悬停反馈（未安排区可接收拖回） ---- */
 .guests__list--droppable,
 .guests__empty--droppable {
@@ -379,8 +382,13 @@ function onRemoved(): void {
   outline-offset: 3px;
 }
 
-/* ---- 已安排折叠区 ---- */
+/* ---- 已安排折叠区：可收缩的弹性列——空间不足时内部列表滚动，绝不溢出/裁剪 ---- */
 .guests__assigned {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   margin-top: 12px;
   padding-top: 10px;
   border-top: 2px solid var(--sand);
@@ -388,6 +396,7 @@ function onRemoved(): void {
 
 .guests__assigned-toggle {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   width: 100%;
@@ -411,6 +420,8 @@ function onRemoved(): void {
 }
 
 .guests__assigned-list {
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
