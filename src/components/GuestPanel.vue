@@ -110,9 +110,9 @@ function onRemoved(): void {
         @click="assignedOpen = !assignedOpen"
       >
         <span>
-          已安排 {{ assignedCount }} 位（{{ assignedHeadcount }} 人）<template v-if="query !== ''">
-            · 匹配 {{ filteredAssigned.length }} 位</template
-          >
+          已安排 {{ assignedCount }} 位（{{ assignedHeadcount }} 人）<span
+            v-if="query !== ''"
+          >&nbsp;· 匹配 {{ filteredAssigned.length }} 位</span>
         </span>
         <span class="guests__assigned-arrow" :class="{ open: assignedOpen }">▸</span>
       </button>
