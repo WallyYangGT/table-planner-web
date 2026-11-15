@@ -382,8 +382,9 @@ export function createSeatingStore(options: StoreOptions = {}) {
       }
     } finally {
       historySuspendDepth--
+      // 放在 finally：即使理论异常中断，也把变更前状态记入撤销栈（终审 P3）
+      commitChanged(before)
     }
-    commitChanged(before)
     return { placedGuests, placedHeads, leftoverGuests, leftoverHeads }
   }
 
@@ -605,10 +606,16 @@ export function createSeatingStore(options: StoreOptions = {}) {
   const loadResult = loadFromStorage()
   historySuspendDepth--
   if (loadResult === 'invalid') {
-    // 存档损坏/版本不符：明确提示而不是静默回退（复审 P3）
-    showToast('本地存档损坏或版本不符，已重置为默认状态', 'warn')
-  } else if (loadResult === 'empty' && storage === null && options.storage === undefined) {
-    // 默认存储解析失败（浏览器禁用存储）：降级为内存模式并告知（复审 P1-2）
+    // 存档损坏/版本不符：明确提示而不是静默回退；原始存档仍留在 localStorage（终审 P3 口径）
+    showToast('本地存档损坏或版本不符，已按默认状态打开（原存档未覆盖）', 'warn')
+  } else if (
+    loadResult === 'empty' &&
+    storage === null &&
+    options.storage === undefined &&
+    // node/SSR 环境（无 window）不弹提示，避免污染全局 toast 状态（终审 P3）
+    typeof window !== 'undefined'
+  ) {
+    // 默认存储解析失败（浏览器禁用存储）：降级内存模式并告知（复审 P1-2）
     showToast('浏览器本地存储不可用，数据仅保留在当前页面', 'warn')
   }
 

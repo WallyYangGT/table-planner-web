@@ -37,10 +37,21 @@ export function trapTabKey(e: KeyboardEvent, container: HTMLElement | null | und
 
 let inertCount = 0
 
+/** 弹窗打开时同步给"悬浮在 #app 之外"的浮层加/去 inert（终审 P3：Teleport 到 body 的菜单不在 #app inert 范围内） */
+function syncFloatingLayers(): void {
+  const inert = inertCount > 0
+  for (const el of document.querySelectorAll<HTMLElement>('.guest__menu, .archive-menu')) {
+    if (inert) el.setAttribute('inert', '')
+    else el.removeAttribute('inert')
+  }
+}
+
 export function setBackgroundInert(on: boolean): void {
   inertCount = Math.max(0, inertCount + (on ? 1 : -1))
   const app = document.getElementById('app')
-  if (!app) return
-  if (inertCount > 0) app.setAttribute('inert', '')
-  else app.removeAttribute('inert')
+  if (app) {
+    if (inertCount > 0) app.setAttribute('inert', '')
+    else app.removeAttribute('inert')
+  }
+  syncFloatingLayers()
 }
