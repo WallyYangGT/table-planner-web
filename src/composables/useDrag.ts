@@ -3,7 +3,7 @@ import type { Guest } from '../types'
 import { seatingStore } from '../stores/seating'
 
 /**
- * 自研指针拖拽（替代 vuedraggable.next，选型变更见项目书 §2）：
+ * 自研指针拖拽（替代 vuedraggable.next）：
  * - 组件不直接改 DOM 列表，落点统一走 store.moveGuest，Vue 重渲染始终是唯一真源
  * - 鼠标：按下后移动超过阈值即启动；触屏：长按 250ms 后允许拖拽，提前移动视为滚动
  * - 指针捕获（setPointerCapture）：窗口外释放也能收到 pointerup；按 pointerId 隔离多指

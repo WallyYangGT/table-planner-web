@@ -1,6 +1,6 @@
 # AGENTS.md — 瓦砾的座次排序表（table-planner / Wally's table planner）
 
-> 供 AI 代理 / 新协作者快速上手的项目速览。完整需求与决策记录见 [项目书.md](./项目书.md)（§13 开发期备忘录尤其重要），用户向说明见 [README.md](./README.md)。
+> 供 AI 代理 / 新协作者快速上手的项目速览。用户向说明见 [README.md](./README.md)（需求与决策记录为维护者内部文档，不入库）。
 
 ## 1. 项目基本信息
 
@@ -27,7 +27,6 @@ npm test          # Vitest 核心规则 50 例（提交前必须全绿）
 
 ```
 table-planner-web/     # 开源仓库根（本地目录名仍为 seating-chart）
-├─ 项目书.md            # 需求文档 + 全部决策/遗留记录（§13 备忘录）
 ├─ README.md            # 用户向说明
 ├─ AGENTS.md            # 本文件
 ├─ vite.config.ts       # base:'./'（任意静态路径可部署）+ vitest 配置
@@ -45,7 +44,7 @@ table-planner-web/     # 开源仓库根（本地目录名仍为 seating-chart�
 
 - **状态唯一入口**：`src/stores/seating.ts` 模块级单例；组件不得直接改 `settings`（只读快照），写操作一律走 store API（`applySettings / moveGuest / addGuest / …`）。
 - **容量规则**：跨桌 `桌内人数(Σ倍数) + multiplier ≤ 该桌生效上限`；生效上限 = `table.seatLimit ?? settings.seatsPerTable`（C4，主桌等可独立设 1–20）；非法落点在 store 层拒绝；超员桌保留现状标红，绝不静默移出/丢弃宾客；全局 seatsPerTable 调整不清除独立上限。
-- **拖拽**：自研 useDrag（Pointer Events，触屏长按 250ms），落点统一走 `store.moveGuest`；勿引入 HTML5 DnD / vuedraggable（弃用原因见项目书 §2）。
+- **拖拽**：自研 useDrag（Pointer Events，触屏长按 250ms），落点统一走 `store.moveGuest`；勿引入 HTML5 DnD / vuedraggable（vuedraggable.next 与只读 store 的 v-model 冲突且已停维护，M2 决策弃用）。
 - **持久化**：主档 key `seating-chart:v1`，槽索引 `seating-chart:slots:v1`，槽内容 `seating-chart:slot:v1:<id>`；**key 前缀是兼容性命名，不随品牌改名**（改了会丢老用户数据）。schemaVersion=**2**（v2=TableInfo.seatLimit，validateArchive 兼容导入 v1 并在保存时升级），字段变更需按同模式加版本分支。导出文件名前缀（座次存档_/座次表_）同样保持稳定。
 - **无障碍**：弹窗必须带焦点陷阱 + inert + aria-labelledby（utils/focusTrap）；图标按钮必须有 aria-label；删除类操作两步确认。
 - **CSV**：UTF-8 BOM + CRLF、RFC 4180 转义、`= + - @ \t` 开头防公式注入前缀 `'`；行数 = max(各桌生效上限，最大桌人数, 1)，超员桌不截断。
@@ -55,7 +54,7 @@ table-planner-web/     # 开源仓库根（本地目录名仍为 seating-chart�
 - 主干 `main` 直接提交（个人项目不开分支流）；**一个功能点一个提交**，里程碑/发布打 tag。
 - 类型：`feat / fix / docs / style / refactor / test / chore`，scope 可选（如 `feat(guest): …`）；消息用中文描述要点。
 - 示例：`feat(m4): CSV座次表导出(M10)、一键分桌(C1)…`、`fix(review): 复审修复——…`、`chore(release): 版本 1.0.0`。
-- 每次功能性更新完成后**必须过 code-reviewer 审查**：修完 P0/P1 后把修复结果发回原审查会话，拿到"可合并"结论才算闭环（复审记录见项目书 §13.3，提交粒度偏差记录见 §13.4）。
+- 每次功能性更新完成后**必须过 code-reviewer 审查**：修完 P0/P1 后把修复结果发回原审查会话，拿到"可合并"结论才算闭环。
 - 历史标签现状：tag 按里程碑打（v0.1.0-m1 → v0.2.0 → v1.0.0）；tag 后的小改动直接跟随下一个 tag，不必逐个补 tag。
 
 ## 6. 部署
@@ -75,7 +74,7 @@ cp -r dist/. "D:/static-site/table-planner/"
 diff -r dist "D:/static-site/table-planner"   # 无输出=发布成功；有 Only in 差异=残留未清
 ```
 
-## 7. 已知坑（详见项目书 §13）
+## 7. 已知坑
 
 - **CSV**：必须 BOM + CRLF，否则 Windows Excel 中文乱码。
 - **localStorage**：读写全部 try/catch（隐私模式/禁存储 getter 会抛 SecurityError，已兜底内存模式）；自动保存防抖 250ms + pagehide/visibilitychange 立即落盘（后台节流丢档教训）。

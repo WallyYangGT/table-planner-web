@@ -15,3 +15,6 @@ npm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# internal docs（维护者本地保留，不入库）
+项目书.md

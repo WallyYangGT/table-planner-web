@@ -252,7 +252,7 @@ async function onSeatRemoved(oldOrder: number): Promise<void> {
   background: var(--sand);
 }
 
-/* 超员警示：整卡砖红描边 + 砖红桌头（项目书 §7.3：保留现状 + 标红） */
+/* 超员警示：超员桌保留现状 + 标红——整卡砖红描边 + 砖红桌头 */
 .table--over {
   border-color: var(--brick);
   box-shadow: 4px 4px 0 var(--brick);
