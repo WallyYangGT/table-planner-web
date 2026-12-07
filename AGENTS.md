@@ -10,7 +10,7 @@
 | 技术栈 | Vite 7 · Vue 3.5（`<script setup>`）· TypeScript 5.8 · 手写 CSS（复古平面野兽风暖色）· Vitest 5 |
 | Node 要求 | `^20.19.0 \|\| >=22.12.0`（Vite 7 引擎要求） |
 | 当前版本 | 最新 tag v1.1.0（tag：`v0.1.0-m1` / `v0.2.0` / `v1.0.0` / `v1.1.0`）；tag 之后允许有未打 tag 的增量提交，HEAD 可领先最新 tag，发布时再统一打 tag |
-| 仓库 | 本地 git 仓库，主干 `main`；远程地址**待用户提供**后 `git remote add origin <url> && git push -u origin main --tags` |
+| 仓库 | 主干 `main`；开源远程 `git@github.com:WallyYangGT/table-planner-web.git`（公开仓库，MIT） |
 | 关键约束 | 纯前端无后端、无网络请求；数据只存浏览器 localStorage；宾客名单属隐私，不得外传 |
 
 ## 2. 常用命令
@@ -26,7 +26,7 @@ npm test          # Vitest 核心规则 50 例（提交前必须全绿）
 ## 3. 目录结构（关键文件）
 
 ```
-seating-chart/
+table-planner-web/     # 开源仓库根（本地目录名仍为 seating-chart）
 ├─ 项目书.md            # 需求文档 + 全部决策/遗留记录（§13 备忘录）
 ├─ README.md            # 用户向说明
 ├─ AGENTS.md            # 本文件

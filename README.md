@@ -4,6 +4,8 @@
 
 技术栈：Vite · Vue 3 · TypeScript · 自研指针拖拽（Pointer Events，见项目书 §2）
 
+**在线地址**：<https://wallygood.net/table-planner/>
+
 ## 环境
 
 Node.js `^20.19.0 || >=22.12.0`（Vite 7 引擎要求）
@@ -41,3 +43,7 @@ npm test           # Vitest 核心规则测试（50 例）
 - [x] M5 收尾：Vitest 36 例 / 弹窗焦点陷阱+inert / 方向键导航 / 焦点回收 / 对比度与动效偏好打磨
 
 **当前版本 v1.1.0**；开发期遗留与备忘见项目书 §13。
+
+## License
+
+[MIT](./LICENSE)
