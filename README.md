@@ -6,7 +6,7 @@
 
 **在线地址**：<https://wallygood.net/table-planner/>
 
-![应用截图](docs/screenshot.png)
+![应用截图：5 桌 × 6 人座次排布，含未安排名单与座位告警（虚构演示数据）](docs/screenshot.png)
 
 ## 环境
 
