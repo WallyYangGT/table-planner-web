@@ -61,7 +61,7 @@ describe('buildSeatingCsv（M10）', () => {
     expect(r.extraRows).toBe(0)
   })
 
-  it('超员桌延长行数导出全部宾客，不截断；其余桌留空（§13 决策）', () => {
+  it('超员桌延长行数导出全部宾客，不截断；其余桌留空', () => {
     const tables = [table('t1', '主桌')]
     const guests = [
       guest('甲', 1, 0, 't1'),

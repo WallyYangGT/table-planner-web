@@ -136,7 +136,7 @@ describe('moveGuest 语义', () => {
   })
 })
 
-describe('设置变更迁移（§7.2）', () => {
+describe('设置变更迁移', () => {
   it('减桌：被移除桌上的宾客全部退回名单，绝不静默丢弃', () => {
     store.applySettings({ tableCount: 3 })
     const t3 = store.tables.value[2].id

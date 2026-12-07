@@ -6,7 +6,7 @@ function timestamp(): string {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`
 }
 
-/** 导出存档 JSON 文件（M11） */
+/** 导出存档 JSON 文件 */
 export function downloadArchive(): void {
   const blob = new Blob([seatingStore.serialize()], { type: 'application/json;charset=utf-8' })
   const url = URL.createObjectURL(blob)

@@ -430,7 +430,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
     return { placedGuests, placedHeads, leftoverGuests, leftoverHeads }
   }
 
-  /* ---- 持久化（M9/M11）：localStorage 自动保存 + 存档校验/恢复 ---- */
+  /* ---- 持久化：localStorage 自动保存 + 存档校验/恢复 ---- */
 
   interface ArchivePayload {
     schemaVersion: number
@@ -527,7 +527,7 @@ export function createSeatingStore(options: StoreOptions = {}) {
         typeof t.name === 'string' && t.name.trim()
           ? t.name.trim().slice(0, TABLE_NAME_MAX)
           : defaultTableName(allTables.length)
-      // v1 存档无 seatLimit → null；v2 的值钳位 1–20（迁移入口，§13.4）
+      // v1 存档无 seatLimit → null；v2 的值钳位 1–20（v1→v2 迁移在此规范化）
       const seatLimit =
         typeof t.seatLimit === 'number' && Number.isFinite(t.seatLimit)
           ? clamp(Math.round(t.seatLimit), SEATS_PER_TABLE_MIN, SEATS_PER_TABLE_MAX)

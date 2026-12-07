@@ -48,6 +48,7 @@ table-planner-web/     # 开源仓库根（本地目录名仍为 seating-chart�
 - **持久化**：主档 key `seating-chart:v1`，槽索引 `seating-chart:slots:v1`，槽内容 `seating-chart:slot:v1:<id>`；**key 前缀是兼容性命名，不随品牌改名**（改了会丢老用户数据）。schemaVersion=**2**（v2=TableInfo.seatLimit，validateArchive 兼容导入 v1 并在保存时升级），字段变更需按同模式加版本分支。导出文件名前缀（座次存档_/座次表_）同样保持稳定。
 - **无障碍**：弹窗必须带焦点陷阱 + inert + aria-labelledby（utils/focusTrap）；图标按钮必须有 aria-label；删除类操作两步确认。
 - **CSV**：UTF-8 BOM + CRLF、RFC 4180 转义、`= + - @ \t` 开头防公式注入前缀 `'`；行数 = max(各桌生效上限，最大桌人数, 1)，超员桌不截断。
+- **编号图例**：C1/C2/C4、M9/M10 等为内部需求编号，M1–M5 为里程碑编号（两组有重叠，按上下文区分）；仅用于追溯，无外部含义。
 
 ## 5. Git 提交规范（Conventional Commits）
 
