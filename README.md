@@ -6,6 +6,8 @@
 
 **在线地址**：<https://wallygood.net/table-planner/>
 
+![应用截图](docs/screenshot.png)
+
 ## 环境
 
 Node.js `^20.19.0 || >=22.12.0`（Vite 7 引擎要求）
